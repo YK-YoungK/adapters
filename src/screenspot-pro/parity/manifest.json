@@ -1,0 +1,1107 @@
+{
+  "dataset_repo": "likaixin/ScreenSpot-Pro",
+  "dataset_revision": "210e78d3844251110bff86c95835ebd37a6930fa",
+  "seed": 42,
+  "language": "en",
+  "population": 1581,
+  "stages": {
+    "smoke8": [
+      "word_macos_60",
+      "davinci_macos_14",
+      "excel_macos_44",
+      "matlab_macos_81",
+      "android_studio_macos_58",
+      "excel_macos_51",
+      "solidworks_windows_42",
+      "macos_common_macos_2"
+    ],
+    "full": [
+      "vivado_windows_71",
+      "davinci_macos_9",
+      "android_studio_macos_55",
+      "word_macos_28",
+      "macos_common_macos_2",
+      "linux_common_linux_0",
+      "inventor_windows_32",
+      "excel_macos_14",
+      "word_macos_19",
+      "davinci_macos_30",
+      "vscode_macos_30",
+      "word_macos_26",
+      "solidworks_windows_42",
+      "blender_windows_67",
+      "unreal_engine_windows_12",
+      "powerpoint_windows_47",
+      "android_studio_macos_68",
+      "android_studio_macos_64",
+      "davinci_macos_14",
+      "inventor_windows_23",
+      "inventor_windows_5",
+      "quartus_windows_0",
+      "unreal_engine_windows_33",
+      "android_studio_macos_58",
+      "solidworks_windows_72",
+      "illustrator_windows_15",
+      "windows_common_windows_54",
+      "vmware_macos_18",
+      "windows_common_windows_27",
+      "powerpoint_windows_42",
+      "inventor_windows_27",
+      "premiere_windows_22",
+      "unreal_engine_windows_1",
+      "macos_common_macos_25",
+      "android_studio_macos_20",
+      "word_macos_60",
+      "excel_macos_51",
+      "windows_common_windows_20",
+      "powerpoint_windows_48",
+      "matlab_macos_81",
+      "excel_macos_44",
+      "inventor_windows_17",
+      "word_macos_69",
+      "matlab_macos_75",
+      "davinci_macos_12",
+      "photoshop_windows_15",
+      "davinci_macos_20",
+      "origin_windows_32",
+      "matlab_macos_89",
+      "unreal_engine_windows_6"
+    ]
+  },
+  "records": [
+    {
+      "id": "vivado_windows_71",
+      "task_id": "en-vivado-windows-71",
+      "group": "CAD",
+      "ui_type": "text",
+      "annotation_file": "vivado_windows.json",
+      "img_filename": "vivado_windows/screenshot_2024-12-09_22-12-35.png",
+      "img_size": [
+        2560,
+        1440
+      ],
+      "bbox": [
+        526,
+        497,
+        613,
+        525
+      ],
+      "image_sha256": "63ec91fd4f1ed6fd2bdd29f06765c9c33a6e4a2b61714cb7d388b9b0f56ca7e6",
+      "instruction_sha256": "f3b028b84479bdeeff6dcbd376d14f18cf57765939401659bc7246415f733bec"
+    },
+    {
+      "id": "davinci_macos_9",
+      "task_id": "en-davinci-macos-9",
+      "group": "Creative",
+      "ui_type": "text",
+      "annotation_file": "davinci_macos.json",
+      "img_filename": "davinci_mac/screenshot_2024-12-07_23-24-33.png",
+      "img_size": [
+        3456,
+        2234
+      ],
+      "bbox": [
+        668,
+        1309,
+        913,
+        1340
+      ],
+      "image_sha256": "1ca63427c47f24b80dd54fd0674dac8e32d20957b440c7ffbb7595ebeb9e3450",
+      "instruction_sha256": "d16782f680fa801da3d1510b11895cb6b078528a56cc25beac2d72231800ad4c"
+    },
+    {
+      "id": "android_studio_macos_55",
+      "task_id": "en-android-studio-macos-55",
+      "group": "Dev",
+      "ui_type": "icon",
+      "annotation_file": "android_studio_macos.json",
+      "img_filename": "android_studio_mac/screenshot_2024-11-28_17-04-51.png",
+      "img_size": [
+        3840,
+        2160
+      ],
+      "bbox": [
+        2251,
+        732,
+        2270,
+        755
+      ],
+      "image_sha256": "e228d7c58110d6efd0e38c6faa1751f817b3ef761a8324d7d96679d4fc299356",
+      "instruction_sha256": "c57c5d9a1dfa96e7114fb3b6d2925257397ae3f88d494a4801f3d5dfdabd4850"
+    },
+    {
+      "id": "word_macos_28",
+      "task_id": "en-word-macos-28",
+      "group": "Office",
+      "ui_type": "text",
+      "annotation_file": "word_macos.json",
+      "img_filename": "word_mac/screenshot_2024-10-23_20-48-00.png",
+      "img_size": [
+        2560,
+        1440
+      ],
+      "bbox": [
+        681,
+        327,
+        757,
+        414
+      ],
+      "image_sha256": "f6b9bbdc45beaede75d27891ecb375b927ed6838db921419ee77edc5d41801e8",
+      "instruction_sha256": "c092213b108bb01745363b1a5cc16bb7c007fe700404b90e619976064a4f5aed"
+    },
+    {
+      "id": "macos_common_macos_2",
+      "task_id": "en-macos-common-macos-2",
+      "group": "OS",
+      "ui_type": "icon",
+      "annotation_file": "macos_common_macos.json",
+      "img_filename": "common_mac/Screenshot 2024-11-07 at 2.00.47 PM.png",
+      "img_size": [
+        6016,
+        3384
+      ],
+      "bbox": [
+        4473,
+        174,
+        4502,
+        210
+      ],
+      "image_sha256": "758c0c954d0450d9deec13aa408ae11a5c33a08acba1cc8bd19354bb83319ff7",
+      "instruction_sha256": "b78c81402b11a6c4a6acd44e0284738a02a7df49db6535200cf622060a67cc47"
+    },
+    {
+      "id": "linux_common_linux_0",
+      "task_id": "en-linux-common-linux-0",
+      "group": "OS",
+      "ui_type": "icon",
+      "annotation_file": "linux_common_linux.json",
+      "img_filename": "common_linux/Screenshot from 2024-12-07 11-54-23.png",
+      "img_size": [
+        3456,
+        2160
+      ],
+      "bbox": [
+        545,
+        402,
+        563,
+        425
+      ],
+      "image_sha256": "cfad71b44a29437b363e450ff9824a2a33f611c0ce66419de0f1e767056e7482",
+      "instruction_sha256": "a0f6a17eaad0c3ec8ad9cd6cb2b680375603b01944d1b8e1d3b1122a7f74612a"
+    },
+    {
+      "id": "inventor_windows_32",
+      "task_id": "en-inventor-windows-32",
+      "group": "CAD",
+      "ui_type": "text",
+      "annotation_file": "inventor_windows.json",
+      "img_filename": "inventor_windows/screenshot_2024-11-23_14-27-38.png",
+      "img_size": [
+        3840,
+        1080
+      ],
+      "bbox": [
+        0,
+        48,
+        54,
+        119
+      ],
+      "image_sha256": "eae8573c475068aa3d72ccbded04c7ef1e28c2faa6edf4dc60dd094cd2202057",
+      "instruction_sha256": "76bcb2f7fef14f9a482ca16e8e35771b233c3077931f6801e46ee7b05cf0f937"
+    },
+    {
+      "id": "excel_macos_14",
+      "task_id": "en-excel-macos-14",
+      "group": "Office",
+      "ui_type": "text",
+      "annotation_file": "excel_macos.json",
+      "img_filename": "excel_mac/screenshot_2024-12-03_21-34-56.png",
+      "img_size": [
+        3840,
+        2160
+      ],
+      "bbox": [
+        1689,
+        629,
+        1914,
+        648
+      ],
+      "image_sha256": "f4d98b26c774d4fbeade6da6e5e96a21597bf5eb98db9dfdbfaa74e8b9cf9ec4",
+      "instruction_sha256": "27741cce06a3390d32d2ff96d2cb891876d43360d017d68fc6c6143216a5c652"
+    },
+    {
+      "id": "word_macos_19",
+      "task_id": "en-word-macos-19",
+      "group": "Office",
+      "ui_type": "text",
+      "annotation_file": "word_macos.json",
+      "img_filename": "word_mac/screenshot_2024-10-23_21-30-41.png",
+      "img_size": [
+        2560,
+        1440
+      ],
+      "bbox": [
+        803,
+        262,
+        1012,
+        288
+      ],
+      "image_sha256": "87c38171ba26a03f84b78904857bc72afa2b2fe2e8575eb087e7873320692e52",
+      "instruction_sha256": "0443b55b91c86f0c94bbef407100a372551848bb4faf9956bbce0b5a2f8bb151"
+    },
+    {
+      "id": "davinci_macos_30",
+      "task_id": "en-davinci-macos-30",
+      "group": "Creative",
+      "ui_type": "icon",
+      "annotation_file": "davinci_macos.json",
+      "img_filename": "davinci_mac/screenshot_2024-12-07_23-34-13.png",
+      "img_size": [
+        3456,
+        2234
+      ],
+      "bbox": [
+        289,
+        1849,
+        326,
+        1878
+      ],
+      "image_sha256": "b1e780a972b797dd1e2484b44242c5a9c267de004be277b27a831b9bca200140",
+      "instruction_sha256": "3361fcf30241d79e0552a27f825b96febf5d197e0b55ee89ee44ff56ba406e36"
+    },
+    {
+      "id": "vscode_macos_30",
+      "task_id": "en-vscode-macos-30",
+      "group": "Dev",
+      "ui_type": "text",
+      "annotation_file": "vscode_macos.json",
+      "img_filename": "vscode_mac/screenshot_2024-10-23_19-10-39.png",
+      "img_size": [
+        2560,
+        1664
+      ],
+      "bbox": [
+        1773,
+        224,
+        2048,
+        244
+      ],
+      "image_sha256": "c48eb29599d2a0dc168dc03b0a081ac6ddc96d3ce9fe44a0822dfe3c6d2b66cc",
+      "instruction_sha256": "ee4a4064e298a6215fe71654ff2873c1d72f2b8c1364119be79fa82e0245d433"
+    },
+    {
+      "id": "word_macos_26",
+      "task_id": "en-word-macos-26",
+      "group": "Office",
+      "ui_type": "text",
+      "annotation_file": "word_macos.json",
+      "img_filename": "word_mac/screenshot_2024-10-23_20-26-44.png",
+      "img_size": [
+        2560,
+        1440
+      ],
+      "bbox": [
+        1375,
+        706,
+        1446,
+        728
+      ],
+      "image_sha256": "dd3462db743cb166b797e801045610a9a766df2c3a921081859cf4aac8cae973",
+      "instruction_sha256": "232c45cc3c491e076716cc46efcbc61aa895a4d07a8cec61df9de174ee85f45d"
+    },
+    {
+      "id": "solidworks_windows_42",
+      "task_id": "en-solidworks-windows-42",
+      "group": "CAD",
+      "ui_type": "text",
+      "annotation_file": "solidworks_windows.json",
+      "img_filename": "solidworks_windows/screenshot_2024-11-24_21-10-47.png",
+      "img_size": [
+        3840,
+        1080
+      ],
+      "bbox": [
+        215,
+        192,
+        236,
+        213
+      ],
+      "image_sha256": "554524f7fc8fa4b0ddb3ef81c477ac8241aa827f8e881d0164d2709267da60c8",
+      "instruction_sha256": "462158a24dbbdc7c963024d1ed47c258865aad93e06442a8e0157dc8b3b5bd2d"
+    },
+    {
+      "id": "blender_windows_67",
+      "task_id": "en-blender-windows-67",
+      "group": "Creative",
+      "ui_type": "icon",
+      "annotation_file": "blender_windows.json",
+      "img_filename": "blender_windows/screenshot_2024-11-27_16-53-29.png",
+      "img_size": [
+        2560,
+        1440
+      ],
+      "bbox": [
+        283,
+        54,
+        328,
+        71
+      ],
+      "image_sha256": "9aac9d20bfd59522156814e7a8ed58cc5131c78c63687679e1f6f604967c75d2",
+      "instruction_sha256": "35a9908e5a1e95bdbd0796cb24c450a9abe7562e974a9cfb97212a951d51d5c1"
+    },
+    {
+      "id": "unreal_engine_windows_12",
+      "task_id": "en-unreal-engine-windows-12",
+      "group": "Creative",
+      "ui_type": "text",
+      "annotation_file": "unreal_engine_windows.json",
+      "img_filename": "unreal_engine_windows/screenshot_2024-12-16_00-36-21.png",
+      "img_size": [
+        3840,
+        2160
+      ],
+      "bbox": [
+        3419,
+        1467,
+        3622,
+        1488
+      ],
+      "image_sha256": "f394b6f9501976bcb829212c755ce523034cee59c79dac65dda7805ef41db46f",
+      "instruction_sha256": "a124714bc5db88bc8862ae62ad84fce0f2f52b9b9ca275a0d999bdf58f0e9334"
+    },
+    {
+      "id": "powerpoint_windows_47",
+      "task_id": "en-powerpoint-windows-47",
+      "group": "Office",
+      "ui_type": "text",
+      "annotation_file": "powerpoint_windows.json",
+      "img_filename": "ppt_windows/screenshot_2024-10-25_11-19-03.png",
+      "img_size": [
+        2880,
+        1800
+      ],
+      "bbox": [
+        396,
+        1007,
+        621,
+        1026
+      ],
+      "image_sha256": "e2cee55bf25ef52d23995078656c53204881132016dbb286aa4fbeb5242ca8c1",
+      "instruction_sha256": "4966bbadabf1d72cc877a48c6da5ce44185d04a6fc14006249b3365c5083375a"
+    },
+    {
+      "id": "android_studio_macos_68",
+      "task_id": "en-android-studio-macos-68",
+      "group": "Dev",
+      "ui_type": "text",
+      "annotation_file": "android_studio_macos.json",
+      "img_filename": "android_studio_mac/screenshot_2024-11-28_11-25-07.png",
+      "img_size": [
+        3840,
+        2160
+      ],
+      "bbox": [
+        2089,
+        603,
+        2151,
+        630
+      ],
+      "image_sha256": "c56e62660b540c3ec6c1fd04ba8ea02f6a0f0a94d10139e1beeaa2c4f0133ed4",
+      "instruction_sha256": "b232424c533ce7d2b681d62c6656ed2d5f9f1859b3453a7c81dff21531e4dda6"
+    },
+    {
+      "id": "android_studio_macos_64",
+      "task_id": "en-android-studio-macos-64",
+      "group": "Dev",
+      "ui_type": "icon",
+      "annotation_file": "android_studio_macos.json",
+      "img_filename": "android_studio_mac/screenshot_2024-11-05_17-58-41.png",
+      "img_size": [
+        3840,
+        2160
+      ],
+      "bbox": [
+        986,
+        301,
+        1005,
+        329
+      ],
+      "image_sha256": "048b9c7e41d2ae7ad40c2600c6f9df79e0435339d529da040f2da7d318b0c894",
+      "instruction_sha256": "130a38f50fa8b880df089d75e4129c65056a02704f2d76e8f893d174a5b4adf5"
+    },
+    {
+      "id": "davinci_macos_14",
+      "task_id": "en-davinci-macos-14",
+      "group": "Creative",
+      "ui_type": "text",
+      "annotation_file": "davinci_macos.json",
+      "img_filename": "davinci_mac/screenshot_2024-12-07_23-27-06.png",
+      "img_size": [
+        3456,
+        2234
+      ],
+      "bbox": [
+        2202,
+        109,
+        2264,
+        130
+      ],
+      "image_sha256": "66cbdf6c3905408b441b487deca848a708f6909ef0a5440215321c61a8254877",
+      "instruction_sha256": "d21bb537725d603ee2dbadf9c3d1e291a6b7aed215d36a34e58a1a3b0daa5084"
+    },
+    {
+      "id": "inventor_windows_23",
+      "task_id": "en-inventor-windows-23",
+      "group": "CAD",
+      "ui_type": "text",
+      "annotation_file": "inventor_windows.json",
+      "img_filename": "inventor_windows/screenshot_2024-11-24_12-10-41.png",
+      "img_size": [
+        3840,
+        1080
+      ],
+      "bbox": [
+        57,
+        505,
+        208,
+        528
+      ],
+      "image_sha256": "c4d97ad3dd21be3083ac589285e36d09bad2a274ca5b60e0656a062f4e3bb6ad",
+      "instruction_sha256": "d0e60dae1a9cc2c6bafbd7928421ddb80ce356f6d5918c9314a48da483756dbf"
+    },
+    {
+      "id": "inventor_windows_5",
+      "task_id": "en-inventor-windows-5",
+      "group": "CAD",
+      "ui_type": "text",
+      "annotation_file": "inventor_windows.json",
+      "img_filename": "inventor_windows/screenshot_2024-11-24_11-47-15.png",
+      "img_size": [
+        3840,
+        1080
+      ],
+      "bbox": [
+        289,
+        97,
+        330,
+        118
+      ],
+      "image_sha256": "dad21997613846f0ae3891ba0be73c9f4be8733aa6b124bfa22ea4a5b65ca53f",
+      "instruction_sha256": "c75d9bf1e5b6d2d29b4f2536419b0caef8bfcd2fed6b59e2bba81f68f15fa09b"
+    },
+    {
+      "id": "quartus_windows_0",
+      "task_id": "en-quartus-windows-0",
+      "group": "Dev",
+      "ui_type": "text",
+      "annotation_file": "quartus_windows.json",
+      "img_filename": "quartus_windows/screenshot_2024-11-02_18-46-37.png",
+      "img_size": [
+        2560,
+        1440
+      ],
+      "bbox": [
+        337,
+        68,
+        538,
+        93
+      ],
+      "image_sha256": "9dc56891b3788b46b3cfc9e016336709fe122820e097fbcc923c0364fedcef15",
+      "instruction_sha256": "4683c41521bf32ca85ff417ee29ade336fc8a2e8fc7f13c32b8347b8adb1eca3"
+    },
+    {
+      "id": "unreal_engine_windows_33",
+      "task_id": "en-unreal-engine-windows-33",
+      "group": "Creative",
+      "ui_type": "text",
+      "annotation_file": "unreal_engine_windows.json",
+      "img_filename": "unreal_engine_windows/screenshot_2024-12-16_00-25-25.png",
+      "img_size": [
+        3840,
+        2160
+      ],
+      "bbox": [
+        3347,
+        462,
+        3528,
+        484
+      ],
+      "image_sha256": "200b453b6e2bc50062932670396effd1a424ffb4adf3f9c87180c3b89c8ffb26",
+      "instruction_sha256": "185e83e7717bee80064089decc9f11c87f4065429471b4f4da87b8b6a5d8caa3"
+    },
+    {
+      "id": "android_studio_macos_58",
+      "task_id": "en-android-studio-macos-58",
+      "group": "Dev",
+      "ui_type": "text",
+      "annotation_file": "android_studio_macos.json",
+      "img_filename": "android_studio_mac/screenshot_2024-11-28_15-15-42.png",
+      "img_size": [
+        3840,
+        2160
+      ],
+      "bbox": [
+        2062,
+        1496,
+        2121,
+        1564
+      ],
+      "image_sha256": "e3ec2009d4829783d521eae5a6d24b3d5f1d088abdc4be6817234b267e62af1a",
+      "instruction_sha256": "1c470727c5ee45ea0e51e49a6f945ae976f1bc07c38e428e2c3d9d5f02b1e069"
+    },
+    {
+      "id": "solidworks_windows_72",
+      "task_id": "en-solidworks-windows-72",
+      "group": "CAD",
+      "ui_type": "text",
+      "annotation_file": "solidworks_windows.json",
+      "img_filename": "solidworks_windows/screenshot_2024-12-01_21-18-30.png",
+      "img_size": [
+        3840,
+        1080
+      ],
+      "bbox": [
+        339,
+        543,
+        495,
+        568
+      ],
+      "image_sha256": "ec98bb96e1371e65a0a9a724fe6e31c723ccb3829b36f5813ae7f57f014971d8",
+      "instruction_sha256": "d907497c2e7c5dfe1aa33b27c1acb1c98d7577eac40ddf6d934a024c34281cc8"
+    },
+    {
+      "id": "illustrator_windows_15",
+      "task_id": "en-illustrator-windows-15",
+      "group": "Creative",
+      "ui_type": "text",
+      "annotation_file": "illustrator_windows.json",
+      "img_filename": "illustrator_windows/screenshot_2024-11-29_17-23-26.png",
+      "img_size": [
+        5120,
+        1440
+      ],
+      "bbox": [
+        4926,
+        43,
+        4986,
+        67
+      ],
+      "image_sha256": "3c54433c8664811d26972f6dfca88fd981a026e7d1929703d47f5765aac45653",
+      "instruction_sha256": "107150b83a969f638be2e16f39ecba74a7b9b3f4ba8d837a36caa93de55a0046"
+    },
+    {
+      "id": "windows_common_windows_54",
+      "task_id": "en-windows-common-windows-54",
+      "group": "OS",
+      "ui_type": "icon",
+      "annotation_file": "windows_common_windows.json",
+      "img_filename": "common_windows/screenshot_2024-12-10_12-55-13.png",
+      "img_size": [
+        3840,
+        2160
+      ],
+      "bbox": [
+        294,
+        371,
+        323,
+        404
+      ],
+      "image_sha256": "a5e7383a95bdcd1b1511035ab841ff7c0b599c7a0e3854b225c886d705b68c50",
+      "instruction_sha256": "6b8584ca00e6a217a831d11093ca204305080edfbef99e734bd20c6e0eacc08c"
+    },
+    {
+      "id": "vmware_macos_18",
+      "task_id": "en-vmware-macos-18",
+      "group": "Dev",
+      "ui_type": "text",
+      "annotation_file": "vmware_macos.json",
+      "img_filename": "vmware_mac/screenshot_2024-11-28_18-54-26.png",
+      "img_size": [
+        3456,
+        2234
+      ],
+      "bbox": [
+        1614,
+        1127,
+        1735,
+        1152
+      ],
+      "image_sha256": "4a6a670437d83cde8639b05798aa07d59b70d20aa1799f77bdc2196d13b6901c",
+      "instruction_sha256": "e4abd6c3893f3f35d1c1034d5c362b8a4b461e5c9ca9fc139269c52b71a31a6f"
+    },
+    {
+      "id": "windows_common_windows_27",
+      "task_id": "en-windows-common-windows-27",
+      "group": "OS",
+      "ui_type": "icon",
+      "annotation_file": "windows_common_windows.json",
+      "img_filename": "common_windows/screenshot_2024-11-06_19-45-51.png",
+      "img_size": [
+        5120,
+        1440
+      ],
+      "bbox": [
+        4440,
+        295,
+        4458,
+        313
+      ],
+      "image_sha256": "8e160013801a28be21ad4869856666c83383fc5ca3123817a6d1c8efddd96f33",
+      "instruction_sha256": "e83a24aaf070fe430f7f75efa363a516a91ec043f7e75e66d6c0fc45de580967"
+    },
+    {
+      "id": "powerpoint_windows_42",
+      "task_id": "en-powerpoint-windows-42",
+      "group": "Office",
+      "ui_type": "text",
+      "annotation_file": "powerpoint_windows.json",
+      "img_filename": "ppt_windows/screenshot_2024-10-27_21-41-54.png",
+      "img_size": [
+        2880,
+        1800
+      ],
+      "bbox": [
+        952,
+        610,
+        1134,
+        627
+      ],
+      "image_sha256": "ed8cc2d1659d2ec7393704afd2616f26a3a01644775d51bbf3d9da830ed19ea7",
+      "instruction_sha256": "9692a0ce7511d6a39b7433957f49f71875519c002caad673949ee26c0db7f56a"
+    },
+    {
+      "id": "inventor_windows_27",
+      "task_id": "en-inventor-windows-27",
+      "group": "CAD",
+      "ui_type": "icon",
+      "annotation_file": "inventor_windows.json",
+      "img_filename": "inventor_windows/screenshot_2024-11-24_11-48-09.png",
+      "img_size": [
+        3840,
+        1080
+      ],
+      "bbox": [
+        814,
+        95,
+        842,
+        122
+      ],
+      "image_sha256": "f65a3f31ae45270b0353ecee073145d9c285be3db90dddedc43731dc9a5256d8",
+      "instruction_sha256": "cc14de6926312fcac7d2cd9f5aca63187ae6ab536330242595418f00dd3b26cf"
+    },
+    {
+      "id": "premiere_windows_22",
+      "task_id": "en-premiere-windows-22",
+      "group": "Creative",
+      "ui_type": "text",
+      "annotation_file": "premiere_windows.json",
+      "img_filename": "premiere_windows/screenshot_2024-12-07_22-51-41.png",
+      "img_size": [
+        2560,
+        1440
+      ],
+      "bbox": [
+        1024,
+        1194,
+        1039,
+        1214
+      ],
+      "image_sha256": "e39c2a9287a2d1925d802bbcea37f4abb7a22c0e6729f0f2a4a0dfeee2960c9c",
+      "instruction_sha256": "f982d23f18d68697d253284cb2edc0b515bdb76c93e7ca29718a101adf9859d3"
+    },
+    {
+      "id": "unreal_engine_windows_1",
+      "task_id": "en-unreal-engine-windows-1",
+      "group": "Creative",
+      "ui_type": "icon",
+      "annotation_file": "unreal_engine_windows.json",
+      "img_filename": "unreal_engine_windows/screenshot_2024-12-15_23-49-26.png",
+      "img_size": [
+        3840,
+        2160
+      ],
+      "bbox": [
+        476,
+        65,
+        498,
+        85
+      ],
+      "image_sha256": "92ccc7bb7d593143e07cf205103ee4fc0244650d3cf5a7eba7f1fcb76cebfd02",
+      "instruction_sha256": "8e6ea08ad90f31476bf696747f1a477e78c678987a53eee8086bc7dccc0cda16"
+    },
+    {
+      "id": "macos_common_macos_25",
+      "task_id": "en-macos-common-macos-25",
+      "group": "OS",
+      "ui_type": "text",
+      "annotation_file": "macos_common_macos.json",
+      "img_filename": "common_mac/screenshot_2024-10-24_11-03-51.png",
+      "img_size": [
+        3456,
+        2234
+      ],
+      "bbox": [
+        1214,
+        1753,
+        1344,
+        1772
+      ],
+      "image_sha256": "ef2be1b3b9a859f6bb5fe60c7b27f915f1889cfce54c5a32b2395dbad01c5f1d",
+      "instruction_sha256": "7f0d1314313647ad123c6c8eafbc259821e5f1b5ae07b81260b76052abd10326"
+    },
+    {
+      "id": "android_studio_macos_20",
+      "task_id": "en-android-studio-macos-20",
+      "group": "Dev",
+      "ui_type": "icon",
+      "annotation_file": "android_studio_macos.json",
+      "img_filename": "android_studio_mac/screenshot_2024-11-05_16-05-07.png",
+      "img_size": [
+        3840,
+        2160
+      ],
+      "bbox": [
+        2131,
+        153,
+        2151,
+        178
+      ],
+      "image_sha256": "ad6475e85f18c26d677f3330af3975f2e8ced2d3c112f271cfb2ca5e5b7f130b",
+      "instruction_sha256": "ff614eba564ffd1e8431741b7264aed41ee406b4984944e1a3fc16c3785f184d"
+    },
+    {
+      "id": "word_macos_60",
+      "task_id": "en-word-macos-60",
+      "group": "Office",
+      "ui_type": "text",
+      "annotation_file": "word_macos.json",
+      "img_filename": "word_mac/screenshot_2024-10-23_21-12-05.png",
+      "img_size": [
+        2560,
+        1440
+      ],
+      "bbox": [
+        985,
+        216,
+        1158,
+        241
+      ],
+      "image_sha256": "fe422938fb0430ce8066fafef975b7b58571d4e8df7a10af7dda712d1bd1002f",
+      "instruction_sha256": "35e2b53bc3be1330342e93ceebd844cf2c1b9e6abf0b26267d36ad1d58dd3465"
+    },
+    {
+      "id": "excel_macos_51",
+      "task_id": "en-excel-macos-51",
+      "group": "Office",
+      "ui_type": "text",
+      "annotation_file": "excel_macos.json",
+      "img_filename": "excel_mac/screenshot_2024-12-03_21-40-41.png",
+      "img_size": [
+        3840,
+        2160
+      ],
+      "bbox": [
+        1453,
+        367,
+        1655,
+        393
+      ],
+      "image_sha256": "b6da0738102fd5786b69cecb48d35f80a2a0d198f1fef2480f6eb204c9855ca4",
+      "instruction_sha256": "fdcd311698eb8b8a76a6531982db5b1c774726001efb49ec938a560fb20a568f"
+    },
+    {
+      "id": "windows_common_windows_20",
+      "task_id": "en-windows-common-windows-20",
+      "group": "OS",
+      "ui_type": "icon",
+      "annotation_file": "windows_common_windows.json",
+      "img_filename": "common_windows/screenshot_2024-11-06_19-47-24.png",
+      "img_size": [
+        5120,
+        1440
+      ],
+      "bbox": [
+        5024,
+        3,
+        5068,
+        27
+      ],
+      "image_sha256": "a7fc4ece2f17559b4b64da2dd0d86aabc2ebfddb8fb79fd00a82f69fe519e74c",
+      "instruction_sha256": "76dc05fd733c89ffb858c3fd6c337afa3c50fc92b1c14a5a0b0f10f8583c9f91"
+    },
+    {
+      "id": "powerpoint_windows_48",
+      "task_id": "en-powerpoint-windows-48",
+      "group": "Office",
+      "ui_type": "text",
+      "annotation_file": "powerpoint_windows.json",
+      "img_filename": "ppt_windows/screenshot_2024-10-25_10-00-50.png",
+      "img_size": [
+        2880,
+        1800
+      ],
+      "bbox": [
+        164,
+        68,
+        218,
+        139
+      ],
+      "image_sha256": "ac3f09671948cb7e3287b61b53eb7fcf5d69df9f84da5950a5c7707ee9188b25",
+      "instruction_sha256": "245783195c0359effa5096cceb62672ab0a783390852819614fe0d1b225140b7"
+    },
+    {
+      "id": "matlab_macos_81",
+      "task_id": "en-matlab-macos-81",
+      "group": "Scientific",
+      "ui_type": "text",
+      "annotation_file": "matlab_macos.json",
+      "img_filename": "matlab_mac/screenshot_2024-12-01_16-25-45.png",
+      "img_size": [
+        2560,
+        1440
+      ],
+      "bbox": [
+        1286,
+        695,
+        1465,
+        718
+      ],
+      "image_sha256": "3861fdfbd85d6ccf0295c6a0f759b0a8d1fbcc376cd51a06616049e02f2f1aca",
+      "instruction_sha256": "17a51cc5e9b4e214860cf45e832e71eaad10c6ee71b26bb3219937c4c9885b51"
+    },
+    {
+      "id": "excel_macos_44",
+      "task_id": "en-excel-macos-44",
+      "group": "Office",
+      "ui_type": "text",
+      "annotation_file": "excel_macos.json",
+      "img_filename": "excel_mac/screenshot_2024-12-02_13-24-59.png",
+      "img_size": [
+        3456,
+        2234
+      ],
+      "bbox": [
+        1386,
+        542,
+        1443,
+        562
+      ],
+      "image_sha256": "28e92e78e80859ed3da860666fb2ff21360f50e25bebe2bb5cf4c2a1304506a4",
+      "instruction_sha256": "9cc696330d3318a9877dc9117eee3573af1fff2a481220f98fe87f3cf1f8a752"
+    },
+    {
+      "id": "inventor_windows_17",
+      "task_id": "en-inventor-windows-17",
+      "group": "CAD",
+      "ui_type": "text",
+      "annotation_file": "inventor_windows.json",
+      "img_filename": "inventor_windows/screenshot_2024-11-24_12-00-43.png",
+      "img_size": [
+        3840,
+        1080
+      ],
+      "bbox": [
+        348,
+        175,
+        394,
+        193
+      ],
+      "image_sha256": "79ec765f262259b340bbcdb2553c00909b901604748a88f579b7ee1d88593504",
+      "instruction_sha256": "56ec2d601cc3aa245c30599c242b3c2886b1b9bc05d5bfbd8a2950e6ec6ec76f"
+    },
+    {
+      "id": "word_macos_69",
+      "task_id": "en-word-macos-69",
+      "group": "Office",
+      "ui_type": "icon",
+      "annotation_file": "word_macos.json",
+      "img_filename": "word_mac/screenshot_2024-10-23_21-30-00.png",
+      "img_size": [
+        2560,
+        1440
+      ],
+      "bbox": [
+        1663,
+        285,
+        1677,
+        297
+      ],
+      "image_sha256": "405b345889ade9ad82a8367509a64af9721c74eb9af744a3e91cb953bdd2c942",
+      "instruction_sha256": "c80d7169924ec32ec9ac5631e5dc05a30fbd4f1ac74ad35233d93e2136436552"
+    },
+    {
+      "id": "matlab_macos_75",
+      "task_id": "en-matlab-macos-75",
+      "group": "Scientific",
+      "ui_type": "icon",
+      "annotation_file": "matlab_macos.json",
+      "img_filename": "matlab_mac/screenshot_2024-12-01_19-30-25.png",
+      "img_size": [
+        2560,
+        1440
+      ],
+      "bbox": [
+        739,
+        613,
+        762,
+        638
+      ],
+      "image_sha256": "8ecf916216e7a7e899d4391dd2fe534445b96bf7e5643a113e094e506320003a",
+      "instruction_sha256": "587a06036b654faf3aed5050d92e0d04b93c11b0d86c64d9aada04c9941757d2"
+    },
+    {
+      "id": "davinci_macos_12",
+      "task_id": "en-davinci-macos-12",
+      "group": "Creative",
+      "ui_type": "icon",
+      "annotation_file": "davinci_macos.json",
+      "img_filename": "davinci_mac/screenshot_2024-12-01_19-46-52.png",
+      "img_size": [
+        3456,
+        2234
+      ],
+      "bbox": [
+        1637,
+        1110,
+        1673,
+        1141
+      ],
+      "image_sha256": "5c6a22e56a78d134755825e4756d6cdd5af44f214827d55aafb7e081c37d796f",
+      "instruction_sha256": "8364d8645a7cd75ee0f33feb13642874a628e50778a46b338a5c4a01c0175fc8"
+    },
+    {
+      "id": "photoshop_windows_15",
+      "task_id": "en-photoshop-windows-15",
+      "group": "Creative",
+      "ui_type": "icon",
+      "annotation_file": "photoshop_windows.json",
+      "img_filename": "photoshop_windows/screenshot_2024-12-05_12-40-17.png",
+      "img_size": [
+        2560,
+        1440
+      ],
+      "bbox": [
+        3,
+        375,
+        37,
+        400
+      ],
+      "image_sha256": "d875d0d135c203d4bc8e4ce7f440b64b5ad47abf1135ca4d9b74a8d177053c7b",
+      "instruction_sha256": "8dcfdf33ecfa0390f8a670d220a672ffb1b5fc23801201437e85be443e456923"
+    },
+    {
+      "id": "davinci_macos_20",
+      "task_id": "en-davinci-macos-20",
+      "group": "Creative",
+      "ui_type": "icon",
+      "annotation_file": "davinci_macos.json",
+      "img_filename": "davinci_mac/screenshot_2024-12-07_23-35-27.png",
+      "img_size": [
+        3456,
+        2234
+      ],
+      "bbox": [
+        1434,
+        1803,
+        1460,
+        1835
+      ],
+      "image_sha256": "3ba53853a04cbbc6e09e27cca77c4925c8230509a88e2c068d07aad83a71decc",
+      "instruction_sha256": "3d7570e4bb22034b164cdadc88e5d511a82682a1bde0c4f0228d407fa726b4dd"
+    },
+    {
+      "id": "origin_windows_32",
+      "task_id": "en-origin-windows-32",
+      "group": "Scientific",
+      "ui_type": "icon",
+      "annotation_file": "origin_windows.json",
+      "img_filename": "origin_windows/screenshot_2024-12-05_13-35-24.png",
+      "img_size": [
+        3840,
+        2160
+      ],
+      "bbox": [
+        585,
+        2079,
+        606,
+        2098
+      ],
+      "image_sha256": "ce8b7ed3ecffa791d9a213e69fd4903816198ac98ce7d695b3bf6fead6f3cc9d",
+      "instruction_sha256": "29f490c65406784be802fd136f1845a8faeed4292e4259b30cac7079497fe478"
+    },
+    {
+      "id": "matlab_macos_89",
+      "task_id": "en-matlab-macos-89",
+      "group": "Scientific",
+      "ui_type": "text",
+      "annotation_file": "matlab_macos.json",
+      "img_filename": "matlab_mac/screenshot_2024-12-01_19-34-52.png",
+      "img_size": [
+        2560,
+        1440
+      ],
+      "bbox": [
+        921,
+        55,
+        988,
+        123
+      ],
+      "image_sha256": "7dd924bb16c745d43886f75b6be6b692fb111b642beb4991eb2f69f04c6d37bf",
+      "instruction_sha256": "8cf7dd5cb1df15743ae51dedfe9afbf9cd35837b51bc7e6197e182ad6f971600"
+    },
+    {
+      "id": "unreal_engine_windows_6",
+      "task_id": "en-unreal-engine-windows-6",
+      "group": "Creative",
+      "ui_type": "text",
+      "annotation_file": "unreal_engine_windows.json",
+      "img_filename": "unreal_engine_windows/screenshot_2024-12-16_00-16-22.png",
+      "img_size": [
+        3840,
+        2160
+      ],
+      "bbox": [
+        1292,
+        815,
+        1351,
+        836
+      ],
+      "image_sha256": "0c086afe02a84f632026df155b7be18de821b529c6b8a85a09b464293629f418",
+      "instruction_sha256": "43640c6280c30e8dc707b72f4cfd8e4abe1df359d03f48e9b04840f8ce2be3fb"
+    }
+  ],
+  "annotation_sha256": {
+    "smoke8": {
+      "android_studio_macos.json": "6e3ff20ddfa9b252c40a5186c599b8068c265cab9ce0b089c71c95521841dee9",
+      "davinci_macos.json": "6d00f1ae5f1b036098254ce64c3427bfa297ad1657276937e9a606ba1ef5e0b5",
+      "excel_macos.json": "b66e5eb18f18c1689be221d95443637200df7e4a94ec11398df938150955b8fb",
+      "macos_common_macos.json": "02d39c71961788f91c8ff63e6dbca284114cd222e4c0a657ccfe50b596ee9bab",
+      "matlab_macos.json": "9683a5b65244faef95598108fe11cb1113c352908019f6289518fbf3a7ca8ed6",
+      "solidworks_windows.json": "73e0224fbaae84cff0dc86c8f9ffd76824ef1219dfb15bb5cb4cfed30435aa0e",
+      "word_macos.json": "50a3eb59854dea81ce87c7ac626a3b6fb2f4576bbe9c0a21abb57609ca2fb599"
+    },
+    "full": {
+      "android_studio_macos.json": "8ea398f3263438c4c6d88de08c0c7171abc2ec8a7cf1957de953d78e59451815",
+      "blender_windows.json": "67e0b384b7ea250498891e734428eb87958c5dbc0783cba3ada7274026ce5622",
+      "davinci_macos.json": "f4a5d7204252c579e21a5ce47f3d4ec42d20e77a63ee62fa46f76d885ab00867",
+      "excel_macos.json": "43be8b8cc5f921eb2489114fb53a8208f1168714eef5bae67db71511f4021b30",
+      "illustrator_windows.json": "80ba4ed00d33209b0dbbc116f3bad9c10935aabbb4cfc202a8515b905d35b923",
+      "inventor_windows.json": "c9598c91b82a85eac1a2064ae0da923fb13b93c3bc3250c9e80400477051c793",
+      "linux_common_linux.json": "7f2c2e8fd5deae570a811800b43d583b11a2325aa88f5711e9badd91f495cbc3",
+      "macos_common_macos.json": "dcf89bdc0d5d4844eea42254e5f173f57247910795afaccfeed1c9e57a7b5bb5",
+      "matlab_macos.json": "9217f2b32766f711b6a609e8ecb3bfba0c91efce82ef4d87265b9767faa8c413",
+      "origin_windows.json": "729eb158ab93ddd9ddb21c5b844ecb043a384f1226e18f8b036bfd8935244646",
+      "photoshop_windows.json": "b9e4e3db4d1869c65ec9a2c934c31f9cb6a6d05b85691e60fc105a433be7493e",
+      "powerpoint_windows.json": "da8b53de644f1fd0fd05d66106dabf38b035d1ffab88726a69101a739ede0fe8",
+      "premiere_windows.json": "1ee242da025b8d2b6977bd89199f83104fbefd9d73cc57b7fbbb2dde3d57a553",
+      "quartus_windows.json": "30281a942454570494360d09066d2e8c673b4978accbce8e069703bf98d9603f",
+      "solidworks_windows.json": "2587bb0908ba4a5dbcc4c67f601bc009e317ae25469b9c84f094fecbdf14e562",
+      "unreal_engine_windows.json": "bef7c52bf9a1f2307cf221d162508af0d704d7a2929572d739f2b636aefafd8c",
+      "vivado_windows.json": "62d02309d7eca9dbe2e2047b7923bb9d594b2a19b53ede6df5b28e073055df31",
+      "vmware_macos.json": "ae1a2a41a28514660c682aec4b3fe461d211770f1c2c99a7ede2070eae18d955",
+      "vscode_macos.json": "e1b711ffb5aea5b727eca03f79362b32e7408b00a2781cf82ffaa2b53c29d7cb",
+      "windows_common_windows.json": "da4c3607b7e2c06eb287489bdbc0eff57d82003f997785693c9cff876906a0d1",
+      "word_macos.json": "317df6e2c2794825654bf7b2201b0e3b5c907a4b3b4177291713a9f1a13529ec"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+/data/
+/datasets/
+/jobs/
+/MuSiQue/
+
+# Local parity inputs, runtime, trials and report bundles.
+/parity/.venv/
+/parity/data/
+/parity/protocol.json
+/parity/replay/
+/parity/report/
+/parity/returned-model.json
+/parity/runs/
+/parity/runtime.json
+/parity/runtime.tmp
+/parity/subsets/
+/parity/tasks/
+/parity/toolchain/

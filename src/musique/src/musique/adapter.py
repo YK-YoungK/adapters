@@ -44,8 +44,8 @@ def file_sha256(path: Path) -> str:
 def validate_split(split: str) -> str:
     if split == "test":
         raise ValueError(TEST_SPLIT_REASON)
-    if split not in DATA_SHA256:
-        raise ValueError("split must be train or dev")
+    if split not in DATA_SHA256 and split != "parity":
+        raise ValueError("split must be train, dev or parity")
     return split
 
 
@@ -58,6 +58,8 @@ def download_data(
 ) -> Path:
     """Cache only the requested labeled split/variants, verifying release bytes."""
     validate_split(split)
+    if split == "parity":
+        split = "dev"
     if not variants or any(v not in DATA_SHA256[split] for v in variants):
         raise ValueError("Requested variants must be ans and/or full")
     paths = {v: cache_dir / data_filename(v, split) for v in variants}
@@ -88,7 +90,7 @@ def download_data(
 
 
 def visible_record(record: dict) -> dict:
-    """Whitelist visible fields; exclude answers, support labels and decomposition."""
+    """Retain the upstream ID (including hop count), question and paragraph text."""
     return {
         "id": record["id"], "question": record["question"],
         "paragraphs": [
@@ -161,7 +163,9 @@ class MuSiQueAdapter:
                  overwrite: bool = False) -> None:
         self.output_dir = Path(output_dir).expanduser().resolve()
         self.variant = variant
-        self.split = split
+        # Parity is a selection of dev records. Keep their names and gold metadata identical.
+        self.parity = split == "parity"
+        self.split = "dev" if self.parity else split
         self.data_dir = Path(data_dir).expanduser().resolve() if data_dir else None
         self.cache_dir = Path(cache_dir or Path.home() / ".cache" / "harbor-musique").expanduser()
         self.limit, self.task_ids, self.overwrite = limit, task_ids, overwrite
@@ -175,6 +179,13 @@ class MuSiQueAdapter:
             raise ValueError("--limit must be a positive integer")
         variants = ("ans", "full") if self.variant == "both" else (self.variant,)
         source_dir = self.data_dir or download_data(self.cache_dir, self.split, variants)
+        parity_ids = None
+        if self.parity:
+            # The wheel includes the same manifest that prepare.py verifies in the checkout.
+            manifest = Path(__file__).with_name("manifest.json")
+            if not manifest.exists():
+                manifest = Path(__file__).parents[2] / "parity" / "manifest.json"
+            parity_ids = set(json.loads(manifest.read_text(encoding="utf-8"))["stages"]["full"])
         units, slugs, group_ids = [], set(), {}
         for variant in variants:
             source = source_dir / data_filename(variant, self.split)
@@ -187,6 +198,8 @@ class MuSiQueAdapter:
                     try:
                         record = json.loads(line)
                         validate_record(record, variant)
+                        if parity_ids is not None and record["id"] not in parity_ids:
+                            continue
                         slug = task_slug(record, variant, self.split)
                         if slug in slugs:
                             raise ValueError(f"Duplicate task or task-name collision: {slug}")
@@ -198,6 +211,8 @@ class MuSiQueAdapter:
                         groups[record["id"]].append(record)
                     except (ValueError, TypeError) as error:
                         raise ValueError(f"{source}:{line_number}: {error}") from error
+            if parity_ids is not None and groups.keys() != parity_ids:
+                raise ValueError(f"Missing parity IDs in {source}: {sorted(parity_ids - groups.keys())}")
             if not groups:
                 raise ValueError(f"No records in {source}")
             for question_id in sorted(groups):
@@ -271,6 +286,8 @@ class MuSiQueAdapter:
                 )
         records = [entry for unit in self._load_units() for entry in unit]
         paths = [self.output_dir / task_slug(record, variant, self.split) for variant, record in records]
+        if self.parity and any(p.parent not in paths for p in self.output_dir.glob("*/task.toml")):
+            raise ValueError("Use a separate output directory containing only the selected parity tasks.")
         for path in paths:
             if path.is_symlink():
                 raise ValueError(f"Refusing to write through task symlink: {path}")

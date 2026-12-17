@@ -2,19 +2,29 @@
 
 The maintainer approved 24 dev question IDs and requested **DeepSeek 4.1 Flash** in the final reply. Each side makes one independent chat-completions call for each Ans example and each of the two Full examples. The original runner reads official JSONL. The Harbor runner reads the generated task through Harbor, writes the model result to the container, and invokes the adapter’s separate verifier and post-run audit. The same host-side Python client and request settings serve both sides.
 
-## 1. Extract under your existing adapter
+## 1. Set up the pinned runtime
 
-Download [musique repo](https://github.com/StonyBrookNLP/musique) into `adapters/src/musique`.
+Start at the root of the adapters checkout with Git, uv 0.13.5 or newer, Docker
+and Docker Compose available. The setup works from any branch or detached HEAD.
 
 ```bash
-cd parity
+cd src/musique/parity
+git clone https://github.com/StonyBrookNLP/MuSiQue.git ../MuSiQue
+git -C ../MuSiQue checkout --detach 922ac98f19a201998dbdae6d7f2887a5258dbdeb
 bash setup.sh
 source .venv/bin/activate
 ```
 
-The branch check expects `musique-adapter`. The kit detects the upstream repository by looking for `../*/evaluate_v1.0.py`, so a renamed ZIP extraction also works. If you have multiple copies, set `export MUSIQUE_UPSTREAM="/absolute/path/to/adapters/src/musique/MuSiQue"` before setup. It checks the upstream evaluator and all metrics against the vendored revision `922ac98f19a201998dbdae6d7f2887a5258dbdeb`.
+If MuSiQue is already on disk, skip the clone and checkout commands and set
+`MUSIQUE_UPSTREAM` to its absolute path. Setup compares the evaluator and metrics
+with the vendored files. Run the rest of this guide from `src/musique/parity`.
 
-Setup installs from a fresh checkout of Harbor main into this work directory and freezes its SHA, installed packages, Docker base image and adapter revision in `runtime.json`. Both runners use that environment. Repeat jobs check the recorded environment. The ZIP includes a local `.gitignore`. 
+Setup installs Harbor 0.28.0 at [88861296](https://github.com/harbor-framework/harbor/tree/88861296dea0a2271f063ccf2fb219b94c2fe284).
+The runner uses the version 2 job schema, which Harbor 0.27.0 cannot load.
+For a new experiment on another Harbor revision, set `PARITY_HARBOR_SHA` to
+its full commit SHA before the first setup in a fresh checkout. Both runners
+use the packages, Docker image and revisions recorded in `runtime.json`.
+`bash setup.sh --check` verifies them before each pair.
 
 ## 2. Freeze the dev subset before spending
 
@@ -25,7 +35,7 @@ python -c 'import json; m=json.load(open("manifest.json")); print(*m["stages"]["
 
 If you already have the two official files in a different folder, export `MUSIQUE_DATA_DIR` with that directory before running `prepare.py`. A source-code clone alone may have no downloaded dataset. Preparation can obtain the two dev JSONLs (about 90 MB) and verifies both against the branch’s SHA-256 pins. It can fall back to the official Drive archive. Names are `musique_ans_v1.0_dev.jsonl` and `musique_full_v1.0_dev.jsonl`. The source files may remain under your upstream clone.
 
-The full dev split has 2,417 distinct IDs and 7,251 records. The proposal leaves the random seed and stratum sizes open. The kit ranks IDs within each hop count by SHA-256 using seed `musique-pr79-dev-v1`. It takes eight each for 2, 3 and 4 hops. Each selected ID yields exactly one Ans record and the two distinct Full contexts. The shipped manifest lists all 24 IDs, 72 task slugs, source row numbers, checksums and expected prompt digests. Its SHA-256 is `9791b0832ba0d26c3d7faf05e93196a666b293052611d14b0b77652d1b7914c5`. Preparation recomputes it from the source files.
+The full dev split has 2,417 distinct IDs and 7,251 records. The kit ranks IDs within each hop count by SHA-256 using seed `musique-pr79-dev-v1`. It takes eight each for 2, 3 and 4 hops. Each selected ID yields exactly one Ans record and the two distinct Full contexts. The shipped manifest lists all 24 IDs, 72 task slugs, source row numbers, checksums and expected prompt digests. Its SHA-256 is `9791b0832ba0d26c3d7faf05e93196a666b293052611d14b0b77652d1b7914c5`. Preparation recomputes it from the source files.
 
 | Work directory                     | Contents                                                     |
 | ---------------------------------- | ------------------------------------------------------------ |
@@ -36,9 +46,9 @@ The full dev split has 2,417 distinct IDs and 7,251 records. The proposal leaves
 
 The recorded `full` **stage** means the whole 72-task parity sample. Both dataset **variants**, Ans and Full, are present in every stage. The balanced sample supports a conclusion about these 24 IDs; its distribution differs from that of the whole dev split.
 
-For each record, preparation constructs the original prompt from the question and all paragraphs, retaining original indices, titles, text and order. It compares the UTF-8 bytes against the generated Harbor instruction. Full partners are answered in separate model contexts. The agent does not receive the support flags, answer, aliases, decomposition, other partner or oracle solution. The Ans prompt follows the branch’s instruction to set answerability true.
+For each record, preparation constructs the original prompt from the question and all paragraphs, retaining original indices, titles, text and order. It compares the UTF-8 bytes against the generated Harbor instruction. Full partners are answered in separate model contexts. The prompt omits support flags, answers, aliases, decomposition text, the other context and the oracle solution. Both sides retain the upstream ID, which reveals the hop count and component IDs. See [Notes & Caveats](../README.md#notes--caveats) for the support-count hint. The Ans prompt follows the branch’s instruction to set answerability true.
 
-One optional local Docker check uses zero model calls. It also produces a small, clearly labeled oracle evidence directory. The PR already reports a dev-wide oracle. Retain those prior full logs for submission.
+This Docker check uses zero model calls. Staging requires at least one audited oracle job. You can skip this check if you have the full dev oracle job and its passing audit.
 
 ```bash
 python harbor_run.py smoke9 1 --oracle
@@ -58,18 +68,28 @@ export PARITY_API_KEY
 python client.py models
 ```
 
-The public catalog lists `deepseek-v4.1-flash`. Use the exact DeepSeek **V4.1 Flash** route authorized for your key. If a dated route is enabled, use it for `PARITY_MODEL` and `PARITY_SNAPSHOT`. If the gateway exposes a floating alias, use the actual route for `PARITY_MODEL` and obtain the fixed backing revision from the team. The model list confirms access and the response model field is recorded, but either can be just the alias. 
+The recorded experiment used the following route and returned snapshot. Confirm
+the dated ID with the provider before locking a run. A route alias alone cannot
+pin the deployment.
 
 ```bash
-# read -rp 'Exact 2077 route from the list or team: ' PARITY_MODEL
-# read -rp 'Dated deployment or team-confirmed fixed snapshot: ' PARITY_SNAPSHOT
-# export PARITY_MODEL PARITY_SNAPSHOT
 export PARITY_MODEL='deepseek-v4.1-flash'
-export PARITY_SNAPSHOT="$PARITY_MODEL"
+export PARITY_SNAPSHOT='deepseek-v4-1-flash-261017'
 python client.py lock
 ```
 
-This saves `protocol.json` with the agent version, endpoint, model and snapshot, one-turn instructions, zero tools, temperature 0, 65536 output-token budget, 480-second HTTP timeout and package/image revisions. The model returns a JSON object. Both sides add the same system message explaining that their wrapper writes it to the expected file. Switching prompts or decoding parameters creates a different experiment. From a new shell, activate the same venv and re-export the key and exactly the same model variables.
+`protocol.json` locks the client, route, snapshot, system prompt and runtime.
+Both sides use one turn, no tools, temperature 0, a 65,536-token output limit,
+a 480-second HTTP timeout and `"thinking": {"type": "disabled"}`. Despite that
+request, 2077AI returned reasoning in all 432 formal responses. The historical
+protocol stored the alias in both fields. The snapshot in the parity table
+comes from the actual responses. New runs check `response.model` against the
+dated snapshot for both fresh and cached responses. `returned-model.json`
+records both requested and returned IDs.
+
+The same system message on each side tells the model that the caller will write
+its JSON to the expected file. To resume in a new shell, activate the same
+environment and re-export the key, endpoint, route and snapshot.
 
 [Harbor 2077 instructions](https://github.com/harbor-framework/adapters/blob/main/src/parity_api_instructions.md) · [2077 quick start](https://www.ppapi.ai/blogs/quick-start) · [2077 model catalog entry](https://www.ppapi.ai/deepseek/deepseek-v4.1-flash)
 
@@ -136,10 +156,35 @@ For each metric on each side, retain three official run scores on the 0–1 scal
 
 | Output                                           | What to use                                                  |
 | ------------------------------------------------ | ------------------------------------------------------------ |
-| `report/README.md`                               | Parity table with mean ± SEM, per-question MSE and overlap for each metric |
-| `report/parity_experiment.json`                  | Local Step 6 draft with three raw scores per side; published links are pending until supplied |
+| `report/README.md`                               | Seven-column parity table with mean ± sample SEM |
+| `report/parity_experiment.json`                  | Draft with three raw scores per side and submission links |
 | `report/comparison.json`                         | Metric-level comparison with MSE and overlap flags           |
 | `report/hf/adapters/musique/results_collection/` | Six trial summaries, including per-question scores           |
 | `runs/`                                          | Raw original predictions and responses, Harbor job configs, traces, verifier outputs and audits |
 
 If a range fails, preserve the measurements. Inspect errors and timeouts, compare the task-level traces, then check which contexts consistently differ on one side, including Full pair identity and prompt differences. Follow the Step 5 diagnostic sequence. A small MSE or overlapping SEM bars cannot substitute for overlapping raw ranges.
+
+### Stage an upload locally
+
+`finish` checks all run ranges before writing a report. Set `PARITY_HF_PR` to
+the upstream Hugging Face discussion URL when available. `PARITY_ORIGINAL_FORK`
+and `PARITY_DATASET_PR` override the linked runner and dataset PR. Rerun
+`python report.py finish` to refresh the links without inference.
+
+From the original work directory containing the smoke and full runs, use the
+following command to include the audited all-dev oracle.
+
+```bash
+python report.py stage --output report/evidence \
+  --full-oracle-job ../jobs/musique-dev-oracle \
+  --full-oracle-audit ../jobs/musique-dev-oracle-audit
+```
+
+For a subset-only bundle, omit both oracle flags after completing the smoke
+oracle above. Staging checks the oracle, revalidates the paired runs and overlap,
+and requires a fresh output directory. The bundle in
+`report/evidence/adapters/musique/` includes both smoke stages and the full runs
+under each side, the shared protocol as `config.yaml`, and the full audit under
+`oracle/all-dev/audit/` when supplied. Review that directory before uploading.
+Keep virtual environments, caches and local work directories out of the upload.
+Staging does not publish files.

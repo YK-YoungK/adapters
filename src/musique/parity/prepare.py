@@ -168,7 +168,7 @@ def read_selected(source, ids):
     return records
 
 
-def create_tasks(stage, ids, slugs, source):
+def create_tasks(stage, slugs, source):
     parent = ROOT / "tasks"
     parent.mkdir(exist_ok=True)
     target = parent / stage
@@ -176,7 +176,7 @@ def create_tasks(stage, ids, slugs, source):
         with tempfile.TemporaryDirectory(dir=parent) as td:
             staged = Path(td) / "tasks"
             if stage == "full":
-                MuSiQueAdapter(staged, variant="both", split="dev", data_dir=source, task_ids=ids).run()
+                MuSiQueAdapter(staged, split="parity", data_dir=source).run()
             else:
                 staged.mkdir()
                 for slug in slugs:
@@ -201,7 +201,7 @@ def main():
         ids = stages[stage]
         subset = {v: [(n, r, raw) for n, r, raw in records[v] if r["id"] in ids] for v in VARIANTS}
         slugs = [task_slug(r, v) for v, rows in subset.items() for _, r, _ in rows]
-        task_dir = create_tasks(stage, ids, slugs, data)
+        task_dir = create_tasks(stage, slugs, data)
         hashes = {}
         for variant, rows in subset.items():
             strands = b"".join(raw for _, _, raw in rows)

@@ -46,7 +46,7 @@ def aggregate_rewards(
             raise ValueError("Reward group_id must be a 52-bit nonnegative integer")
         for name in ("answer_f1", "answer_em", "support_f1"):
             value = reward.get(name)
-            if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= 1:
+            if type(value) not in (int, float) or not 0 <= value <= 1 or not math.isfinite(value):
                 raise ValueError(f"Reward {name} must be a finite score in [0, 1]")
         if reward["variant"] == 0 and reward["answerable"] != 1:
             raise ValueError("MuSiQue-Ans cannot contain unanswerable rewards")
@@ -60,7 +60,7 @@ def aggregate_rewards(
                     if reward["answerable"] else reward["sufficiency_correct"]
                 )
             value = reward["reward"]
-            if type(value) not in (int, float) or not math.isfinite(value) or value != task_reward:
+            if type(value) not in (int, float) or value != task_reward:
                 raise ValueError("Primary reward does not match the raw MuSiQue score components")
         key = reward["variant"], reward["group_id"]
         answerable = reward["answerable"]
@@ -70,7 +70,10 @@ def aggregate_rewards(
 
     ans_rows = [group[1] for (variant, _), group in grouped.items() if variant == 0]
     full_groups = [group for (variant, _), group in grouped.items() if variant == 1]
-    full_answerable_rows = [group[1] for group in full_groups if 1 in group]
+    # Answerable records can arrive in a different order than the first row of each pair.
+    full_answerable_rows = [
+        row for row in rewards if row is not None and row["variant"] == 1 and row["answerable"]
+    ]
     complete_groups = [group for group in full_groups if set(group) == {0, 1}]
     pending_pairs = len(full_groups) - len(complete_groups)
     if require_complete:
@@ -82,18 +85,22 @@ def aggregate_rewards(
             )
 
     metrics: dict[str, float | int] = {}
+    # Match upstream's sequential addition. Python 3.12+ sum() can change
+    # scores at a three-decimal rounding boundary.
     for prefix, rows in (("ans", ans_rows), ("full", full_answerable_rows)):
         if rows:
             for name in ("answer_f1", "answer_em", "support_f1"):
-                metrics[f"{prefix}_{name}"] = round(sum(row[name] for row in rows) / len(rows), 3)
+                total = 0.0
+                for row in rows:
+                    total += row[name]
+                metrics[f"{prefix}_{name}"] = round(total / len(rows), 3)
     if complete_groups:
         for name in ("answer", "support"):
-            score = sum(
-                group[1][f"{name}_f1"]
-                if group[1]["sufficiency_correct"] and group[0]["sufficiency_correct"] else 0.0
-                for group in complete_groups
-            ) / len(complete_groups)
-            metrics[f"full_group_{name}_sufficiency_f1"] = round(score, 3)
+            total = 0.0
+            for group in complete_groups:
+                if group[1]["sufficiency_correct"] and group[0]["sufficiency_correct"]:
+                    total += group[1][f"{name}_f1"]
+            metrics[f"full_group_{name}_sufficiency_f1"] = round(total / len(complete_groups), 3)
 
     # The reducer cannot detect records never submitted to Harbor. Final audits
     # must also compare these counts to the generated task manifest.

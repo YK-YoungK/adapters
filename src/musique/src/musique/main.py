@@ -17,8 +17,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Generate labeled MuSiQue-Ans and MuSiQue-Full v1.0 train/dev tasks for Harbor.")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--variant", choices=["ans", "full", "both"], default="both")
-    parser.add_argument("--split", type=parse_split, choices=["train", "dev"], default="dev",
-                        help="Labeled split (default: dev); public test gold labels are withheld.")
+    parser.add_argument("--split", type=parse_split, choices=["train", "dev", "parity"], default="dev",
+                        help="Labeled split (default: dev). Parity selects the frozen 72-task dev sample.")
     parser.add_argument("--limit", type=int, help="Maximum task directories in sorted order; Full pairs stay together.")
     parser.add_argument("--task-ids", nargs="+", help="Upstream IDs or generated task names; selects both records of a Full pair.")
     parser.add_argument("--overwrite", action="store_true", help="Replace selected task directories.")

@@ -6,14 +6,7 @@ datasets:
 agents:
   - name: oracle
 
-# Agent/model selection for parity is deferred to guide Step 4.
-# agents:
-#   - name: codex
-#     model_name: <team-approved-model>
-#
-# agents:
-#   - name: claude-code
-#     model_name: <team-approved-model>
+# See parity/README.md for the one-call model runner.
 
 environment:
   type: docker

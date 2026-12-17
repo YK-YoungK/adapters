@@ -65,7 +65,7 @@ def run(args):
     tasks = ROOT / "tasks" / args.stage
     rows = checked_tasks(args.stage, tasks, manifest)
     settings = yaml.safe_load((ADAPTER / "run_musique.yaml").read_text())
-    # Resolve against the adapter, even though the job runs from .parity/.
+    # Resolve against the adapter, even though the job runs from parity/.
     for metric in settings["metrics"]:
         script = (ADAPTER / metric["kwargs"]["script_path"]).resolve(strict=True)
         metric["kwargs"]["script_path"] = str(script)
@@ -84,6 +84,7 @@ def run(args):
         }
         freeze(runs / f"{name}-protocol.json", json_bytes(locked))
 
+    # The pinned Harbor 0.28.0 runtime uses the v2 job schema.
     config = {
         "schema_version": 2, "agents": [agent], "datasets": [{"path": str(tasks)}],
         "environment": settings["environment"], "metrics": settings["metrics"],

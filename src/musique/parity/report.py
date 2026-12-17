@@ -19,6 +19,8 @@ VARIANTS = ("ans", "full")
 SIDES = ("original", "harbor")
 AGENT = "musique-one-call@1.0.0"
 ADAPTER_PR = "https://github.com/harbor-framework/adapters/pull/79"
+DATASET_PR = "https://github.com/harbor-framework/harbor-datasets/pull/376"
+ORIGINAL_RUNNER = "https://github.com/YK-YoungK/adapters/tree/1cae48c89c6dd064d9ceb25aa5d50bc8d1367dac/src/musique/parity"
 UPSTREAM = "https://github.com/StonyBrookNLP/MuSiQue"
 
 
@@ -113,6 +115,18 @@ def verified_scores(variant, folder, reference, official, from_traces):
     return per_id
 
 
+def returned_model(cfg):
+    recorded = read_json(Path("returned-model.json"))
+    model = recorded["model"]
+    # The first experiment recorded only the response ID and locked the route
+    # alias. Its individual responses are still checked against this ID below.
+    legacy = "requested_model" not in recorded and cfg["snapshot"] == cfg["model"]
+    if not model or (not legacy and (
+            recorded.get("requested_model") != cfg["model"] or model != cfg["snapshot"])):
+        raise ValueError("Recorded model differs from the locked route or snapshot")
+    return model
+
+
 def check_protocol(stage, number, base):
     from client import parse_response
     manifest_file = Path("manifest.json")
@@ -127,7 +141,7 @@ def check_protocol(stage, number, base):
                 "sample_manifest_sha256": hashlib.sha256(manifest_file.read_bytes()).hexdigest()}
     if settings != expected or read_json(base / f"harbor-{number}-protocol.json") != locked:
         raise ValueError(f"Run and frozen protocols differ for {stage} pair {number}")
-    model = read_json(Path("returned-model.json"))["model"]
+    model = returned_model(cfg)
     ids = set(manifest["stages"][stage])
     outputs = {side: {} for side in SIDES}
     for slug, record in manifest["records"].items():
@@ -177,7 +191,16 @@ def mean_sem(scores):
     return f"{mean(scores):.6f} ± {stdev(scores)/math.sqrt(len(scores)):.6f}"
 
 
-def summarize(pairs):
+def load_runs(n):
+    if n < 3:
+        raise ValueError("The PR proposal specifies three complete runs per side.")
+    for smoke in ("smoke9", "smoke3"):
+        load_pair(smoke, 1, get_reference(smoke))
+    ref = get_reference("full")
+    return zip(*(load_pair("full", number, ref) for number in range(1, n + 1)))
+
+
+def verified_metrics(pairs):
     rows = []
     for variant in VARIANTS:
         for metric in pairs[0]["original"]["official_metrics"][variant]:
@@ -193,35 +216,43 @@ def summarize(pairs):
                          "original_runs": original, "harbor_runs": harbor,
                          "per_question_mse": mean(differences),
                          "ranges_overlap": max(original) >= min(harbor) and max(harbor) >= min(original)})
+    failures = [r["benchmark_name"] + " " + r["metric"] for r in rows if not r["ranges_overlap"]]
+    if failures:
+        raise ValueError("Investigate non-overlapping run ranges: " + ", ".join(failures))
     return rows
 
 
+def parity_metrics(rows):
+    return [{k: v for k, v in row.items() if k not in {"per_question_mse", "ranges_overlap"}} for row in rows]
+
+
 def write_report(pairs, finished, protocol):
+    metrics = verified_metrics(pairs)
     settings = protocol["client"]
-    model, snapshot = settings["model"], settings.get("snapshot")
-    metrics = summarize(pairs)
+    runtime = protocol["runtime"]
+    model = returned_model(settings)
     base = Path("report")
     n = len(pairs)
     for trial, pair in enumerate(pairs, 1):
         for side, result in pair.items():
             write_json(base / "hf/adapters/musique/results_collection" / f"result_{side}_trial{trial}.json",
                        {"model": model, "agent": AGENT, **result})
-    links = {name: os.getenv(env, "").strip() for name, env in (
-        ("original_parity_repo", "PARITY_ORIGINAL_FORK"), ("dataset_pr", "PARITY_DATASET_PR"),
-        ("parity_pr", "PARITY_HF_PR"))}
-    notes = ("MuSiQue v1.0 dev only. The adapter supports 67,065 labeled train/dev records; "
-             "the dev population for this experiment is 7,251 records. The sample has eight IDs "
+    links = {
+        "original_parity_repo": os.getenv("PARITY_ORIGINAL_FORK", ORIGINAL_RUNNER).strip(),
+        "dataset_pr": os.getenv("PARITY_DATASET_PR", DATASET_PR).strip(),
+        "parity_pr": os.getenv("PARITY_HF_PR", "").strip(),
+    }
+    notes = ("MuSiQue v1.0 dev only. The adapter supports 67,065 labeled train/dev records. "
+             "The dev population for this experiment is 7,251 records. The sample has eight IDs "
              "per hop count (2, 3 and 4), one Ans record and two independent Full records per ID. "
-             "Run scores use the official evaluator's 0–1 scale; MSE uses unrounded per-question "
+             "Both prompts expose hop count and decomposition IDs in the question ID. "
+             "Run scores use the official evaluator's 0–1 scale. MSE uses unrounded per-question "
              "scores averaged first across runs. Exact protocol and revisions accompany the evidence.")
-    if snapshot:
-        notes += f" Provider snapshot or deployment mapping: {snapshot}."
-    else:
-        notes += " The provider snapshot mapping is pending confirmation."
-    returned_model = read_json(Path("returned-model.json"))["model"]
-    notes += (f" Both sides used the same host-side {AGENT} client, gateway and one-turn system/user prompt "
-              f"with {settings['parameters']}, zero tools and {settings['request_timeout_seconds']}s request timeout. "
-              f"The gateway returned {returned_model}. Model evidence covers both sides of the 9-task check and 3-task "
+    notes += (f" Harbor {runtime['harbor_version']} at {runtime['harbor_sha']}. "
+              f"Both sides used the same host-side {AGENT} client, gateway and one-turn system/user prompt "
+              f"with {json.dumps(settings['parameters'])}, zero tools and {settings['request_timeout_seconds']}s request timeout. "
+              f"Both requested {settings['model']} and the gateway returned {model}. "
+              "Model evidence covers both sides of the 9-task check and 3-task "
               "extension and the 72-task paired runs. See protocol.json and manifest.json for the immutable "
               "runtime revisions, install and inference settings, and per-record prompt digests.")
     entry = {"adapter_name": "musique", "agent": AGENT, "model": model, "date": max(finished)[:10],
@@ -229,20 +260,21 @@ def write_report(pairs, finished, protocol):
              "notes": notes, "original_parity_repo": links["original_parity_repo"], "adapter_pr": [ADAPTER_PR],
              "dataset_pr": [links["dataset_pr"]] if links["dataset_pr"] else [],
              "parity_pr": [links["parity_pr"]] if links["parity_pr"] else [],
-             "metrics": [{k: v for k, v in m.items() if k not in {"per_question_mse", "ranges_overlap"}}
-                         for m in metrics]}
+             "metrics": parity_metrics(metrics)}
     write_json(base / "parity_experiment.json", [entry])
     write_json(base / "comparison.json", metrics)
     table = ["## Comparison with Original Benchmark (Parity)", "", notes, "",
-             "| Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) | Per-question MSE | Ranges overlap |",
-             "|---|---|---|---:|---|---:|---:|---:|---|"]
+             "| Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |",
+             "|---|---|---|---:|---|---:|---:|"]
     for row in metrics:
         variant = "Ans" if "-Ans" in row["benchmark_name"] else "Full"
         count = "24/2,417" if variant == "Ans" else "48/4,834"
         table.append(f"| {AGENT} | {model} | {variant} {row['metric']} | {n} | {count} (0.99%) | "
-                     f"{row['original']} | {row['harbor']} | {row['per_question_mse']:.8f} | "
-                     f"{'yes' if row['ranges_overlap'] else 'no'} |")
-    table += ["", f"[Original benchmark]({UPSTREAM}) · [Adapter PR]({ADAPTER_PR})"]
+                     f"{row['original']} | {row['harbor']} |")
+    table += ["", "Full includes 48 records. Answer and support scores use the 24 answerable records, "
+              "and sufficiency scores use all 24 pairs. See [comparison.json](comparison.json) for "
+              "per-question MSE and run-range overlap.",
+              "", f"[Original benchmark]({UPSTREAM}) · [Adapter PR]({ADAPTER_PR})"]
     for name, url in links.items():
         table.append(f"- [{name}]({url})" if url else f"- {name} — pending")
     table += ["", "Reproduce from the parity work directory using the companion runbook and frozen manifest.",
@@ -252,23 +284,34 @@ def write_report(pairs, finished, protocol):
               "for run in 1 2 3; do", '  python original.py full "$run"', '  python harbor_run.py full "$run"',
               '  python report.py check full "$run"', "done", "python report.py finish", "```", ""]
     (base / "README.md").write_text("\n".join(table), encoding="utf-8")
-    failures = [r['benchmark_name'] + ' ' + r['metric'] for r in metrics if not r['ranges_overlap']]
-    if failures:
-        print("Investigate non-overlapping run ranges: " + ", ".join(failures), file=sys.stderr)
-    print(f"Eight metrics from {n} paired runs saved in {base}/. "
-          f"Range overlap: {len(metrics) - len(failures)}/{len(metrics)}.")
+    print(f"All {len(metrics)} metrics overlap across {n} paired runs. Saved in {base}/.")
     if not all(links.values()):
         print("Submission links are pending. Fill the real fork and PR URLs when available.")
-    return int(bool(failures))
+    return 0
 
 
 def copy_evidence(source, dest):
     if source.is_dir():
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(source, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".lock"))
+        ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".lock", ".venv", ".DS_Store")
+        shutil.copytree(source, dest, ignore=ignore)
     else:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, dest)
+
+
+def verify_oracle(job_dir, audit_dir, count):
+    audit = read_json(audit_dir / "audit.json")
+    job = read_json(job_dir / "result.json")
+    scores = audit["official_metrics"]
+    if (audit["expected_tasks"] != count or audit["audited_trials"] != count
+            or audit["require_perfect"] is not True or audit["status"] != "passed"
+            or audit["split"] != "dev" or {a["name"] for a in audit["agents"]} != {"oracle"}
+            or len(scores["ans"]) != 3 or len(scores["full"]) != 5
+            or any(value != 1 for v in VARIANTS for value in scores[v].values())
+            or not job["finished_at"] or audit["job_finished_at"] != job["finished_at"]
+            or job.get("exception_info") or len(list(job_dir.glob("*/result.json"))) != count):
+        raise ValueError(f"Expected a complete, audited {count}-task dev oracle in {job_dir}")
 
 
 def stage_evidence(output, full_job, full_audit):
@@ -279,21 +322,38 @@ def stage_evidence(output, full_job, full_audit):
     base = Path("report")
     entry, = read_json(base / "parity_experiment.json")
     full_runs = entry["number_of_runs"]
+    oracles = []
+    for stage, ids in STAGES.items():
+        for audit in sorted((Path("runs") / stage).glob("oracle-*-audit")):
+            job = audit.with_name(audit.name.removesuffix("-audit"))
+            verify_oracle(job, audit, 3 * ids)
+            oracles.append((stage, job, audit))
     if full_job:
         full_job, full_audit = full_job.resolve(), full_audit.resolve()
-        audit = read_json(full_audit / "audit.json")
-        job = read_json(full_job / "result.json")
-        if (audit["expected_tasks"] != 7251 or audit["audited_trials"] != 7251 or not audit["require_perfect"]
-                or audit["status"] != "passed" or audit["split"] != "dev" or not job["finished_at"]
-                or audit["job_finished_at"] != job["finished_at"]):
-            raise ValueError("The selected full oracle job and audit do not establish 7,251 passing dev trials.")
+        verify_oracle(full_job, full_audit, 7251)
+    elif not oracles:
+        raise ValueError("Missing oracle evidence. Run python harbor_run.py smoke9 1 --oracle "
+                         "or supply --full-oracle-job and --full-oracle-audit.")
+
+    # A prior successful finish may no longer describe the runs on disk.
+    pairs, _ = load_runs(full_runs)
+    metrics = verified_metrics(pairs)
+    if (entry["metrics"] != parity_metrics(metrics) or read_json(base / "comparison.json") != metrics
+            or entry["model"] != returned_model(read_json(Path("protocol.json"))["client"])):
+        raise ValueError("Report differs from verified runs. Run python report.py finish again.")
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         tree = Path(temporary) / "evidence"
         dest = tree / "adapters/musique"
         dest.mkdir(parents=True)
         for f in ["README.md", "parity_experiment.json", "comparison.json"]:
             copy_evidence(base / f, dest / f)
-        copy_evidence(base / "hf/adapters/musique/results_collection", dest / "results_collection")
+        for trial, pair in enumerate(pairs, 1):
+            for side, result in pair.items():
+                path = Path("results_collection") / f"result_{side}_trial{trial}.json"
+                source = base / "hf/adapters/musique" / path
+                if read_json(source) != {"model": entry["model"], "agent": AGENT, **result}:
+                    raise ValueError(f"Stale trial summary: {source}. Run python report.py finish again.")
+                copy_evidence(source, dest / path)
         for f in ["manifest.json", "protocol.json", "returned-model.json"]:
             copy_evidence(Path(f), dest / f)
         # JSON is a YAML 1.2 document and can be read directly by yaml.safe_load.
@@ -310,20 +370,14 @@ def stage_evidence(output, full_job, full_audit):
                     copy_evidence(recovery, dest / "harbor_parity" / stage / recovery.name)
         oracle = dest / "oracle"
         oracle.mkdir()
-        for stage in STAGES:
-            runs = Path("runs") / stage
-            for result in sorted(runs.glob("oracle-*-audit")):
-                summary = read_json(result / "audit.json")
-                if not summary["require_perfect"] or summary["status"] != "passed":
-                    raise ValueError(f"Unverified oracle in {result}")
-                job_name = result.name.removesuffix("-audit")
-                for item in (result.name, job_name, job_name + "-config.json"):
-                    copy_evidence(runs / item, oracle / stage / item)
+        for stage, job, audit in oracles:
+            for item in (audit, job, job.with_name(job.name + "-config.json")):
+                copy_evidence(item, oracle / stage / item.name)
         if full_job:
             copy_evidence(full_job, oracle / "all-dev/job")
             copy_evidence(full_audit, oracle / "all-dev/audit")
         status = ("Includes the audited all-dev oracle evidence for 7,251 records." if full_job else
-                  "All-dev oracle logs are pending. Provide the matching full job and audit to include them.")
+                  "Includes audited subset oracle runs only. The all-dev job and audit are absent.")
         with (dest / "README.md").open("a", encoding="utf-8") as out:
             out.write("\n## Evidence\n\n" + status + "\n")
         tree.rename(output)
@@ -345,27 +399,22 @@ def main():
     stage.add_argument("--full-oracle-job", type=Path)
     stage.add_argument("--full-oracle-audit", type=Path)
     args = parser.parse_args()
+    from prepare import upstream_root
+    sys.path.insert(0, str(upstream_root()))
     if args.action == "stage":
         if bool(args.full_oracle_job) != bool(args.full_oracle_audit):
             parser.error("Supply both --full-oracle-job and --full-oracle-audit together")
         return stage_evidence(args.output, args.full_oracle_job, args.full_oracle_audit)
-    from prepare import upstream_root
-    sys.path.insert(0, str(upstream_root()))
     if args.action == "check":
         pair, _ = load_pair(args.stage, args.number, get_reference(args.stage))
         print(f"Verified {3 * STAGES[args.stage]} records on each side. Official scores (0–1):")
         print(json.dumps({s: pair[s]["official_metrics"] for s in SIDES}, indent=2))
         return 0
-    if args.runs < 3:
-        parser.error("The PR proposal specifies three complete runs per side.")
     protocol = read_json(Path("protocol.json"))
     model = protocol["client"]["model"]
     if os.getenv("PARITY_MODEL", model) != model:
         parser.error("PARITY_MODEL differs from the frozen protocol")
-    for smoke in ("smoke9", "smoke3"):
-        load_pair(smoke, 1, get_reference(smoke))
-    ref = get_reference("full")
-    pairs, finished = zip(*(load_pair("full", n, ref) for n in range(1, args.runs + 1)))
+    pairs, finished = load_runs(args.runs)
     return write_report(pairs, finished, protocol)
 
 

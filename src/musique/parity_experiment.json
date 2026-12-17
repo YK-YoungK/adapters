@@ -2,21 +2,21 @@
   {
     "adapter_name": "musique",
     "agent": "musique-one-call@1.0.0",
-    "model": "deepseek-v4.1-flash",
+    "model": "deepseek-v4-1-flash-261017",
     "date": "2026-12-09",
     "adapted_benchmark_size": 7251,
     "parity_benchmark_size": 72,
     "number_of_runs": 3,
-    "notes": "None",
-    "original_parity_repo": "https://github.com/YK-YoungK/adapters/tree/musique-adapter",
+    "notes": "Dev only. Seed musique-pr79-dev-v1 selected eight IDs per hop count (2, 3, 4), each with one Ans and two Full records. Both sides showed the original ID, including the hop count and decomposition IDs. Scores use the upstream 0–1 scale. The original-side runner lives in the adapters fork and uses the unmodified MuSiQue evaluator at 922ac98f. Harbor 0.28.0 (88861296dea0a2271f063ccf2fb219b94c2fe284), adapter 1787e1e19f0dd1d4e7b689899fa833bed49c6ceb. Both sides requested deepseek-v4.1-flash via 2077AI with temperature 0, max_tokens 65536, one turn, no tools, a 480-second timeout and thinking: {\"type\": \"disabled\"}. All 432 formal responses included reasoning. The model field records the returned snapshot. The parity_pr URL points to the saved evidence in the contributor fork pending an upstream Hugging Face PR.",
+    "original_parity_repo": "https://github.com/YK-YoungK/adapters/tree/1cae48c89c6dd064d9ceb25aa5d50bc8d1367dac/src/musique/parity",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/79"
     ],
     "dataset_pr": [
-      "https://github.com/StonyBrookNLP/musique"
+      "https://github.com/harbor-framework/harbor-datasets/pull/376"
     ],
     "parity_pr": [
-      "https://huggingface.co/datasets/YK-YoungK/musique-parity-experiments"
+      "https://huggingface.co/datasets/YK-YoungK/musique-parity-experiments/tree/552d4e136493e086e0f4257630c934ed1137955f/adapters/musique"
     ],
     "metrics": [
       {

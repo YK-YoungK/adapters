@@ -36,14 +36,16 @@ the train and development splits, enabling deterministic reference solutions.
 
 ## Adapter Features
 
-- Both variants on train or dev: `--split train|dev` (default: `dev`) and
+- Both variants on train, dev or the frozen dev sample with `--split train|dev|parity` (default: `dev`) and
   `--variant ans|full|both` (default: `both`). Public test is explicitly rejected.
 - Official Google Drive archive with pinned SHA-256 checks, reusable download cache,
   and offline generation from `--data-dir`.
 - Stable names under `musique/`; Full record names use a hash of public input rather
   than an answerability label. Duplicate names and group hash collisions fail early.
-- Exact upstream question text, paragraph titles/text/order and indices. Gold labels,
-  aliases and decompositions are excluded from the agent's instruction and image.
+- The instruction includes the original question ID, question and ordered paragraphs
+  with titles and indices. It omits gold answers, aliases, support flags and the
+  `question_decomposition` field. The ID itself reveals the hop count and component
+  IDs, as explained in [Notes & Caveats](#notes--caveats).
 - A reference oracle writes the upstream gold prediction. No model or API key is needed.
 - Vendored upstream answer and support metrics with no runtime dependencies beyond Python.
 - Harbor receives only applicable per-record scores; grouping IDs and gold labels
@@ -59,8 +61,11 @@ the train and development splits, enabling deterministic reference solutions.
 - Split-specific task names, source checksums, and metadata. Generation and the
   post-run audit reject mixed train/dev datasets rather than pooling their scores.
 
-No custom agent is implemented at this stage. Upstream uses trained AllenNLP models;
-any compatible LLM agent and parity protocol require Step 4 coordination.
+Upstream uses trained AllenNLP models. For parity, the custom
+[`musique-one-call@1.0.0` agent](./parity/harbor_agent.py) sends one instruction
+per record through the same [host-side client](./parity/client.py) as the
+[original-side runner](./parity/original.py). It uses no tools and uploads
+the model's JSON prediction to the agent workspace for separate verification.
 
 ## Generated Task Structure
 
@@ -74,6 +79,7 @@ any compatible LLM agent and parity protocol require Step 4 coordination.
     │   ├── solve.sh
     │   └── prediction.json       # oracle only
     └── tests/
+        ├── Dockerfile            # separate verifier environment
         ├── test.sh
         ├── verify.py
         ├── gold.json             # verifier only
@@ -108,8 +114,8 @@ computed by one record's verifier, so they are calculated after the job.
 
 ## Run Evaluation / Harness
 
-Registry execution will be available after a later publishing step. No registry
-ID or release is claimed by this WIP adapter.
+The [dev dataset PR](https://github.com/harbor-framework/harbor-datasets/pull/376)
+is pending publication. Use the local configs below until a registry release is available.
 
 Run all commands from `src/musique`, after generating the selected split as shown
 in Usage below. The reference configs select the oracle agent, Docker, and one
@@ -176,6 +182,7 @@ metric-only reward schema.
 ```bash
 uv sync --locked
 uv run musique --split dev --cache-dir data --output-dir datasets/musique
+uv run musique --split parity --cache-dir data --output-dir datasets/musique-parity
 uv run musique --split train --cache-dir data --output-dir datasets/musique-train
 ```
 
@@ -188,6 +195,11 @@ predownloaded official files, the data directory must contain
 uv run musique --data-dir data \
   --split train --output-dir datasets/musique-train
 ```
+
+`--split parity` selects the 24 IDs in [the frozen manifest](./parity/manifest.json)
+from the dev JSONLs. It preserves dev task names, prompts and split metadata.
+Use a separate output directory. The default produces 72 tasks. Adding
+`--variant`, `--task-ids` or `--limit` narrows that sample for debugging.
 
 Variant selection and reproducible debugging:
 
@@ -217,18 +229,42 @@ from the pinned release. Downloaded data always undergoes the pinned checksum ch
 
 ## Comparison with Original Benchmark (Parity)
 
-Check [parity/README.md](./parity/README.md) for instructions on how to run the parity experiments on both origin and harbor datasets.
+The [original-side runner in the adapters fork](https://github.com/YK-YoungK/adapters/tree/1cae48c89c6dd064d9ceb25aa5d50bc8d1367dac/src/musique/parity)
+reads official JSONL directly and invokes the upstream evaluator. The Harbor
+agent reads generated instructions. Both use the same model client. See the
+[reproduction guide](./parity/README.md), [adapter PR](https://github.com/harbor-framework/adapters/pull/79),
+[dataset PR](https://github.com/harbor-framework/harbor-datasets/pull/376) and [saved runs on Hugging Face](https://huggingface.co/datasets/YK-YoungK/musique-parity-experiments/tree/552d4e136493e086e0f4257630c934ed1137955f/adapters/musique).
+The evidence is in the contributor fork pending a PR to
+[Harbor's parity dataset](https://huggingface.co/datasets/harborframework/parity-experiments).
 
-| Agent                  | Model               | Metric                            | Runs | Dataset Size     | Original (mean ± SEM) | Harbor (mean ± SEM) | 
-| ---------------------- | ------------------- | --------------------------------- | ---: | ---------------- | --------------------: | ------------------: | 
-| musique-one-call@1.0.0 | deepseek-v4.1-flash | Ans answer_f1                     |    3 | 24/2,417 (0.99%) |   0.716667 ± 0.002848 | 0.731000 ± 0.010149 | 
-| musique-one-call@1.0.0 | deepseek-v4.1-flash | Ans answer_em                     |    3 | 24/2,417 (0.99%) |   0.667000 ± 0.000000 | 0.625000 ± 0.024249 |  
-| musique-one-call@1.0.0 | deepseek-v4.1-flash | Ans support_f1                    |    3 | 24/2,417 (0.99%) |   0.923667 ± 0.006960 | 0.920667 ± 0.008090 |   
-| musique-one-call@1.0.0 | deepseek-v4.1-flash | Full answer_f1                    |    3 | 48/4,834 (0.99%) |   0.615000 ± 0.045508 | 0.633333 ± 0.024037 | 
-| musique-one-call@1.0.0 | deepseek-v4.1-flash | Full answer_em                    |    3 | 48/4,834 (0.99%) |   0.569667 ± 0.050154 | 0.597000 ± 0.014000 |
-| musique-one-call@1.0.0 | deepseek-v4.1-flash | Full support_f1                   |    3 | 48/4,834 (0.99%) |   0.831667 ± 0.010525 | 0.863667 ± 0.018003 |   
-| musique-one-call@1.0.0 | deepseek-v4.1-flash | Full group_answer_sufficiency_f1  |    3 | 48/4,834 (0.99%) |   0.511000 ± 0.023643 | 0.515333 ± 0.042678 |    
-| musique-one-call@1.0.0 | deepseek-v4.1-flash | Full group_support_sufficiency_f1 |    3 | 48/4,834 (0.99%) |   0.616000 ± 0.038850 | 0.618000 ± 0.043016 |   
+We grouped the 2,417 Ans dev IDs by hop count and sorted each group by ascending
+SHA-256 of `musique-pr79-dev-v1`, a newline and the upstream ID. We interleaved
+the first eight IDs from each group in 2-, 3-, 4-hop order. Each of the 24 IDs
+contributed one Ans record and both Full contexts. The same 72 records were
+used in each run. This balanced sample differs from the full dev distribution.
+
+The runs used Harbor [0.28.0](https://github.com/harbor-framework/harbor/tree/88861296dea0a2271f063ccf2fb219b94c2fe284)
+and [adapter revision 1787e1e](https://github.com/YK-YoungK/adapters/tree/1787e1e19f0dd1d4e7b689899fa833bed49c6ceb/src/musique).
+Both sides requested `deepseek-v4.1-flash` through 2077AI at temperature 0 with
+a 65,536-token output limit and `"thinking": {"type": "disabled"}`. All 432
+formal responses included reasoning despite that setting. The table uses the
+returned model ID. Scores are on a 0–1 scale with sample SEM. The observed
+run ranges overlap for all eight metrics, counting a shared endpoint.
+
+| Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
+|---|---|---|---:|---|---:|---:|
+| musique-one-call@1.0.0 | deepseek-v4-1-flash-261017 | Ans answer_f1 | 3 | 24/2,417 (0.99%) | 0.716667 ± 0.002848 | 0.731000 ± 0.010149 |
+| musique-one-call@1.0.0 | deepseek-v4-1-flash-261017 | Ans answer_em | 3 | 24/2,417 (0.99%) | 0.667000 ± 0.000000 | 0.625000 ± 0.024249 |
+| musique-one-call@1.0.0 | deepseek-v4-1-flash-261017 | Ans support_f1 | 3 | 24/2,417 (0.99%) | 0.923667 ± 0.006960 | 0.920667 ± 0.008090 |
+| musique-one-call@1.0.0 | deepseek-v4-1-flash-261017 | Full answer_f1 | 3 | 48/4,834 (0.99%) | 0.615000 ± 0.045508 | 0.633333 ± 0.024037 |
+| musique-one-call@1.0.0 | deepseek-v4-1-flash-261017 | Full answer_em | 3 | 48/4,834 (0.99%) | 0.569667 ± 0.050154 | 0.597000 ± 0.014000 |
+| musique-one-call@1.0.0 | deepseek-v4-1-flash-261017 | Full support_f1 | 3 | 48/4,834 (0.99%) | 0.831667 ± 0.010525 | 0.863667 ± 0.018003 |
+| musique-one-call@1.0.0 | deepseek-v4-1-flash-261017 | Full group_answer_sufficiency_f1 | 3 | 48/4,834 (0.99%) | 0.511000 ± 0.023643 | 0.515333 ± 0.042678 |
+| musique-one-call@1.0.0 | deepseek-v4-1-flash-261017 | Full group_support_sufficiency_f1 | 3 | 48/4,834 (0.99%) | 0.616000 ± 0.038850 | 0.618000 ± 0.043016 |
+
+**Full denominators.** The table counts 48 submitted records. Answer EM, answer F1
+and support F1 use 24 answerable records. Each grouped sufficiency metric uses
+24 complete pairs.
 
 The original evaluator is pinned at
 [`922ac98f19a201998dbdae6d7f2887a5258dbdeb`](https://github.com/StonyBrookNLP/MuSiQue/tree/922ac98f19a201998dbdae6d7f2887a5258dbdeb).
@@ -243,16 +279,21 @@ uv run python src/musique/task-template/tests/upstream/evaluate_v1.0.py \
   jobs/musique-dev-oracle-audit/full_gold.jsonl
 ```
 
-Both Full records must be present for every included ID. Future parity must use
-identical per-record context, output instructions and agent/model settings on both
-sides. A multi-record agent context would change the benchmark and is not supported.
-
 ## Notes & Caveats
+
+- **The question ID gives a support-count hint.** Unlike the [upstream reader](https://github.com/StonyBrookNLP/musique/blob/922ac98f19a201998dbdae6d7f2887a5258dbdeb/allennlp_lib/data/dataset_readers/transformer_rc.py#L374),
+  which keeps IDs as metadata, both parity prompts show the ID verbatim.
+  In `4hop3__324979_836463_161616_77103`, the prefix signals four hops and the
+  suffix lists the component question IDs. Across all 4,834 answerable dev records
+  the hop count equals the number of supporting paragraphs. It does not identify
+  which paragraphs support the answer. [Saved reasoning](https://huggingface.co/datasets/YK-YoungK/musique-parity-experiments/blob/552d4e136493e086e0f4257630c934ed1137955f/adapters/musique/original_parity/original-1/traces/ans-dev-4hop3-324979-836463-161616-77103.json)
+  shows the model using this hint. We retain the ID to reproduce the recorded
+  comparison. The effect on scores relative to neutral IDs is unknown.
 
 - **Test is not directly adaptable as a locally scored Harbor dataset.** The public
   test records contain only `id`, `question`, and `paragraphs`. They omit `answer`,
   `answer_aliases`, `answerable`, `question_decomposition`, and paragraph-level
-  `is_supporting`. The [upstream label-hiding code](https://github.com/StonyBrookNLP/MuSiQue/blob/922ac98f19a201998dbdae6d7f2887a5258dbdeb/raw_data_to_official_format.py#L143-L151)
+  `is_supporting`. The [upstream label-hiding code](https://github.com/StonyBrookNLP/MuSiQue/blob/922ac98f19a201998dbdae6d7f2887a5258dbdeb/raw_data_to_official_format.py#L159-L167)
   explicitly removes these fields. Without the gold labels, the official answer,
   support, and Full sufficiency metrics and reference oracles cannot be reproduced
   locally. Input-only conversion and prediction submission to the upstream test
@@ -264,12 +305,16 @@ sides. A multi-record agent context would change the benchmark and is not suppor
 - Paragraph counts vary; the adapter does not pad, truncate or assume exactly 20.
 - MuSiQue provides structured inputs rather than a terminal-agent prompt. The
   wrapper renders those inputs as JSON and specifies an output file. No question,
-  paragraph or gold label is rewritten. Future original-side parity must apply
-  this same wrapper.
+  paragraph or gold label is rewritten. Both parity runners use the same wrapper.
 - Full group scores are computed by the post-run audit, which requires complete
   pairs, no missing rewards, and exact generated-task coverage. Multiple attempts
   in one job are rejected as duplicate records.
-- Malformed/missing agent predictions receive zero scores with diagnostics.
+- **A zero reward can still leave the job without official scores.** Missing or
+  malformed predictions receive zeros for applicable metrics and a diagnostic.
+  The verifier exports `prediction.json` only for valid submissions. Without that
+  file the audit cannot replay the run and stops, even without `--require-perfect`.
+  Any trial exception, including a timeout after a valid prediction was graded,
+  also stops the audit. This prevents silently dropping records or incomplete pairs.
   Corrupt gold data is an infrastructure error. Numeric support indices follow
   upstream's integer conversion and set semantics.
 - The official archive SHA-256 is
@@ -278,11 +323,11 @@ sides. A multi-record agent context would change the benchmark and is not suppor
   Full dev SHA-256: `8cab31d56a3a1c4ef491b205a8dab3f1ac9c66e472098c6cf1de4e20294f7a4a`.
   Ans train SHA-256: `83a75b1e11e4e9bb8f8308e72ac40ca617ae4431b3a0d955b61cab259248490a`.
   Full train SHA-256: `b1cd998f7e0e2838d6fda024e4ad1eb0e7fc3edefdadb0bd9b5b10b0907f2034`.
-- The guide contract used is adapters commit
-  `cfe10f29e1cd8dfeac70381f6547c006dcf8437b` (contract v1).
-- The repository's final-submission validator reports the deliberately empty parity
-  array and its adapter-name cross-check. These Step 6 requirements remain pending;
-  unrun parity experiments are not populated to satisfy the validator.
+- The validator compares each split in `adapter_metadata.json` to the combined
+  dev totals in `parity_experiment.json` (72 of 7,251). This produces eight size
+  warnings. Ans and Full account for 24 of 2,417 and 48 of 4,834 respectively.
+  Neither training split was sampled. Dev parity costs are unknown and recorded
+  as `null`, which also triggers cost warnings.
 - Benchmark data and upstream code are distributed under CC BY 4.0. Attribution,
   license and the pinned source revision accompany the vendored evaluator.
 

@@ -74,7 +74,7 @@
         "parity_sampling_rate": 0,
         "registry_benchmark_size": 0,
         "added_agents": [
-          "None"
+          "musique-one-call"
         ],
         "parity_matching_agents": [
           "None"
@@ -83,7 +83,7 @@
           "None"
         ],
         "parity_costs": "$0",
-        "notes": "WIP. Parity not run; not registered. Train/dev evaluated separately; Full pairs independent records by question ID. Training oracle run not performed."
+        "notes": "Training data is available for local generation. Parity and the reported oracle cover dev only. Train is outside the 7,251-record dev population."
       },
       {
         "split": "full-train",
@@ -92,7 +92,7 @@
         "parity_sampling_rate": 0,
         "registry_benchmark_size": 0,
         "added_agents": [
-          "None"
+          "musique-one-call"
         ],
         "parity_matching_agents": [
           "None"
@@ -101,43 +101,43 @@
           "None"
         ],
         "parity_costs": "$0",
-        "notes": "WIP. Parity not run; not registered. Train/dev evaluated separately; Full pairs independent records by question ID. Training oracle run not performed."
+        "notes": "Training data is available for local generation. Parity and the reported oracle cover dev only. Train is outside the 7,251-record dev population."
       },
       {
         "split": "ans-dev",
         "adapted_benchmark_size": 2417,
-        "parity_benchmark_size": 0,
-        "parity_sampling_rate": 0,
+        "parity_benchmark_size": 24,
+        "parity_sampling_rate": 0.00992966487381051,
         "registry_benchmark_size": 0,
         "added_agents": [
-          "None"
+          "musique-one-call"
         ],
         "parity_matching_agents": [
-          "None"
+          "musique-one-call@1.0.0+deepseek-v4-1-flash-261017"
         ],
         "parity_unmatching_agents": [
           "None"
         ],
-        "parity_costs": "$0",
-        "notes": "WIP. Parity not run; not registered. Train/dev evaluated separately; Full pairs independent records by question ID. Earlier dev-only snapshot has partial oracle evidence; current split extension is not fully oracle verified."
+        "parity_costs": null,
+        "notes": "24 answerable records. All run ranges overlap. Billed cost is unknown. Counts here are per split. The parity report pools both dev variants for size only (72 of 7,251). Registry publication is pending."
       },
       {
         "split": "full-dev",
         "adapted_benchmark_size": 4834,
-        "parity_benchmark_size": 0,
-        "parity_sampling_rate": 0,
+        "parity_benchmark_size": 48,
+        "parity_sampling_rate": 0.00992966487381051,
         "registry_benchmark_size": 0,
         "added_agents": [
-          "None"
+          "musique-one-call"
         ],
         "parity_matching_agents": [
-          "None"
+          "musique-one-call@1.0.0+deepseek-v4-1-flash-261017"
         ],
         "parity_unmatching_agents": [
           "None"
         ],
-        "parity_costs": "$0",
-        "notes": "WIP. Parity not run; not registered. Train/dev evaluated separately; Full pairs independent records by question ID. Earlier dev-only snapshot has partial oracle evidence; current split extension is not fully oracle verified."
+        "parity_costs": null,
+        "notes": "24 independently answered pairs (48 records). All run ranges overlap. Billed cost is unknown. Counts here are per split. The parity report pools both dev variants for size only (72 of 7,251). Registry publication is pending."
       }
     ]
   }

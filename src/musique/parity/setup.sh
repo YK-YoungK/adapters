@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run inside src/musique/.parity. All project writes stay in this directory.
+# Run inside src/musique/parity. All project writes stay in this directory.
 set -euo pipefail
 cd "$(dirname "$0")"
 parity_dir=$(pwd -P)
@@ -10,16 +10,13 @@ mode=${1:-setup}
 case "$mode" in setup|--check) ;; *) echo "Usage: bash setup.sh [--check]" >&2; exit 2 ;; esac
 
 if [[ ! -f "$adapter_dir/src/musique/adapter.py" || ! -f "$adapter_dir/uv.lock" ]]; then
-    echo "Extract this kit directly into src/musique/.parity, with setup.sh at its root." >&2
+    echo "Run setup.sh from the adapter's src/musique/parity directory." >&2
     exit 1
 fi
 for program in git uv docker; do
     command -v "$program" >/dev/null || { echo "Install $program and re-run setup." >&2; exit 1; }
 done
-if [[ "$(git -C "$adapter_dir" branch --show-current)" != "musique-adapter" ]]; then
-    echo "Run from your musique-adapter checkout. Setup does not switch branches." >&2
-    exit 1
-fi
+git -C "$adapter_dir" rev-parse --verify HEAD >/dev/null
 docker info >/dev/null
 docker compose version >/dev/null
 export PYTHONDONTWRITEBYTECODE=1
@@ -33,11 +30,19 @@ fi
 
 if [[ ! -f runtime.json ]]; then
     mkdir -p toolchain
-    [[ -f .gitignore ]] || echo '*' > .gitignore
-    if [[ ! -d "$harbor_dir/.git" ]]; then
-        git clone --depth 1 --single-branch --branch main https://github.com/harbor-framework/harbor.git "$harbor_dir"
-    else
-        git -C "$harbor_dir" pull --ff-only origin main
+    # Reproduce the recorded Harbor 0.28.0 runtime unless a new experiment pins another commit.
+    harbor_sha=${PARITY_HARBOR_SHA:-88861296dea0a2271f063ccf2fb219b94c2fe284}
+    if [[ ! "$harbor_sha" =~ ^[0-9a-f]{40}$ ]]; then
+        echo "PARITY_HARBOR_SHA must be a full Harbor commit SHA." >&2
+        exit 1
+    fi
+    if [[ ! -d "$harbor_dir/.git" ]] || ! git -C "$harbor_dir" rev-parse --verify HEAD >/dev/null 2>&1; then
+        git init -q "$harbor_dir"
+        git -C "$harbor_dir" fetch --depth 1 https://github.com/harbor-framework/harbor.git "$harbor_sha"
+        git -C "$harbor_dir" checkout --detach "$harbor_sha"
+    elif [[ "$(git -C "$harbor_dir" rev-parse HEAD)" != "$harbor_sha" ]]; then
+        echo "Existing Harbor checkout differs from $harbor_sha. Use a fresh toolchain directory." >&2
+        exit 1
     fi
     git ls-remote https://github.com/harbor-framework/adapters.git refs/heads/main > toolchain/guide-ref.txt
     test -s toolchain/guide-ref.txt

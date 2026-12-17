@@ -62,7 +62,9 @@ def protocol():
     model = os.environ.get("PARITY_MODEL", "").strip()
     if not model:
         raise ValueError("Export PARITY_MODEL with the exact 2077 route.")
-    snapshot = os.environ.get("PARITY_SNAPSHOT", "").strip() or model
+    snapshot = os.environ.get("PARITY_SNAPSHOT", "").strip()
+    if not re.search(r"-(?:[0-9]{6}|[0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2})$", snapshot):
+        raise ValueError("Set PARITY_SNAPSHOT to the confirmed dated response.model ID, e.g. deepseek-v4-1-flash-261017.")
     return {
         "agent": f"{AGENT_NAME}@{VERSION}", "model": model, "snapshot": snapshot,
         "endpoint": base_url(), "system": SYSTEM, "parameters": PARAMS,
@@ -138,9 +140,14 @@ def predict(prompt, trace_path):
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         }, immutable=True)
     returned_model = response.get("model")
-    if not returned_model:
-        raise ValueError("Gateway omitted response.model. Inspect the saved response before relying on this route.")
-    write_json(ROOT / "returned-model.json", {"model": returned_model}, immutable=True)
+    if returned_model != cfg["snapshot"]:
+        raise ValueError(
+            f"Requested {cfg['model']!r}, expected snapshot {cfg['snapshot']!r}, "
+            f"got response.model={returned_model!r}. Inspect {trace_path}."
+        )
+    write_json(ROOT / "returned-model.json", {
+        "requested_model": cfg["model"], "model": returned_model,
+    }, immutable=True)
     try:
         return parse_response(response, expected_id)
     except (KeyError, IndexError, AttributeError, TypeError, ValueError) as error:
@@ -156,8 +163,6 @@ def entry():
         print("\n".join(ids) or "No DeepSeek routes visible to this key.")
         return
     cfg = protocol()
-    if not os.environ.get("PARITY_SNAPSHOT", "").strip():
-        raise SystemExit("Set PARITY_SNAPSHOT to the dated deployment ID or the team-confirmed fixed backing snapshot.")
     runtime = json.loads((ROOT / "runtime.json").read_text())
     write_json(ROOT / "protocol.json", {"client": cfg, "runtime": runtime}, immutable=True)
     print(f"Locked {cfg['model']} / {cfg['snapshot']}; {cfg['agent']}. Credentials stay in your environment.")

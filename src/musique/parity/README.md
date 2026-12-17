@@ -4,7 +4,7 @@ The maintainer approved 24 dev question IDs and requested **DeepSeek 4.1 Flash**
 
 ## 1. Extract under your existing adapter
 
-Download both [musique repo](https://github.com/StonyBrookNLP/musique) and the `musique-parity-kit` into `src/musique`.
+Download both [musique repo](https://github.com/StonyBrookNLP/musique) and the `musique-parity-kit` into `adapters/src/musique`.
 
 ```bash
 cd musique-parity-kit

@@ -8,7 +8,7 @@
     "parity_benchmark_size": 72,
     "number_of_runs": 3,
     "notes": "None",
-    "original_parity_repo": "",
+    "original_parity_repo": "https://github.com/YK-YoungK/adapters/tree/musique-adapter",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/79"
     ],

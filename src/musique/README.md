@@ -217,12 +217,16 @@ from the pinned release. Downloaded data always undergoes the pinned checksum ch
 
 ## Comparison with Original Benchmark (Parity)
 
-Not run: Step 4 coordination and Step 5 model experiments are outside this request.
-`parity_experiment.json` is an empty array, not an oracle result or a parity claim.
-There are no dataset, parity-upload or adapter PR links yet.
-
-| Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
-|-------|-------|--------|------|--------------|-----------------------|---------------------|
+| Agent                  | Model               | Metric                            | Runs | Dataset Size     | Original (mean ± SEM) | Harbor (mean ± SEM) | 
+| ---------------------- | ------------------- | --------------------------------- | ---: | ---------------- | --------------------: | ------------------: | 
+| musique-one-call@1.0.0 | deepseek-v4.1-flash | Ans answer_f1                     |    3 | 24/2,417 (0.99%) |   0.716667 ± 0.002848 | 0.731000 ± 0.010149 | 
+| musique-one-call@1.0.0 | deepseek-v4.1-flash | Ans answer_em                     |    3 | 24/2,417 (0.99%) |   0.667000 ± 0.000000 | 0.625000 ± 0.024249 |  
+| musique-one-call@1.0.0 | deepseek-v4.1-flash | Ans support_f1                    |    3 | 24/2,417 (0.99%) |   0.923667 ± 0.006960 | 0.920667 ± 0.008090 |   
+| musique-one-call@1.0.0 | deepseek-v4.1-flash | Full answer_f1                    |    3 | 48/4,834 (0.99%) |   0.615000 ± 0.045508 | 0.633333 ± 0.024037 | 
+| musique-one-call@1.0.0 | deepseek-v4.1-flash | Full answer_em                    |    3 | 48/4,834 (0.99%) |   0.569667 ± 0.050154 | 0.597000 ± 0.014000 |
+| musique-one-call@1.0.0 | deepseek-v4.1-flash | Full support_f1                   |    3 | 48/4,834 (0.99%) |   0.831667 ± 0.010525 | 0.863667 ± 0.018003 |   
+| musique-one-call@1.0.0 | deepseek-v4.1-flash | Full group_answer_sufficiency_f1  |    3 | 48/4,834 (0.99%) |   0.511000 ± 0.023643 | 0.515333 ± 0.042678 |    
+| musique-one-call@1.0.0 | deepseek-v4.1-flash | Full group_support_sufficiency_f1 |    3 | 48/4,834 (0.99%) |   0.616000 ± 0.038850 | 0.618000 ± 0.043016 |   
 
 The original evaluator is pinned at
 [`922ac98f19a201998dbdae6d7f2887a5258dbdeb`](https://github.com/StonyBrookNLP/MuSiQue/tree/922ac98f19a201998dbdae6d7f2887a5258dbdeb).

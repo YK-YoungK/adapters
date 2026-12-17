@@ -217,7 +217,7 @@ from the pinned release. Downloaded data always undergoes the pinned checksum ch
 
 ## Comparison with Original Benchmark (Parity)
 
-Check parity/README.md for instructions on how to run the parity experiments on both origin and harbor datasets.
+Check [parity/README.md](./parity/README.md) for instructions on how to run the parity experiments on both origin and harbor datasets.
 
 | Agent                  | Model               | Metric                            | Runs | Dataset Size     | Original (mean ± SEM) | Harbor (mean ± SEM) | 
 | ---------------------- | ------------------- | --------------------------------- | ---: | ---------------- | --------------------: | ------------------: | 

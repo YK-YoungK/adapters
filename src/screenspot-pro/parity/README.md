@@ -6,16 +6,16 @@ Run the 50-task English experiment from PR #94 under your existing `src/screensp
 
 Open a fresh **zsh** terminal in the adapters repository. Start Docker Desktop. You need Git, Docker Compose v2, uv and an internet connection for the initial dependencies and screenshots. The Harbor version tested uses Python 3.12 and requires uv 0.13.5 or newer. 
 
-Download both [screenspot-pro repo](https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding) and the `screenspot-pro-parity-kit` into `src/screenspot-pro`.
+Download [screenspot-pro repo](https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding) into `adapters/src/screenspot-pro`.
 
 ```zsh
-cd screenspot-pro-parity-kit
+cd parity
 bash setup.sh
 source .venv/bin/activate
 python prepare.py
 ```
 
-Expect the branch name `screenspot-pro-adapter`. If your browser expanded the ZIP, copy the **contents** of the extracted folder into `.parity` so that `setup.sh` is at `.parity/setup.sh`. Use one fresh kit directory for this experiment. The kit ignores its own files in Git. It keeps the dataset, toolchain, manifest and results under that directory. Docker manages its own images.
+Expect the branch name `screenspot-pro-adapter`. Use one fresh kit directory for this experiment. The kit ignores its own files in Git. It keeps the dataset, toolchain, manifest and results under that directory. Docker manages its own images.
 
 Setup looks for the ScreenSpot-Pro GitHub checkout you already downloaded, including nested directories. If you need to choose a particular copy, export `SCREENSPOT_UPSTREAM` as its absolute path before setup. The original evaluator and its two required model source modules are checked against commit `dbe00114bc53a32c61c1a267786da85967710da8`. If the local repo has changed, setup materializes that commit in the private toolchain. Your original checkout stays on its current revision. Harbor main is cloned separately, installed and recorded with its exact SHA. Run `bash setup.sh --check` to verify the captured runtime.
 

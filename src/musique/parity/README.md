@@ -4,17 +4,17 @@ The maintainer approved 24 dev question IDs and requested **DeepSeek 4.1 Flash**
 
 ## 1. Extract under your existing adapter
 
-Download both [musique repo](https://github.com/StonyBrookNLP/musique) and the `musique-parity-kit` into `adapters/src/musique`.
+Download [musique repo](https://github.com/StonyBrookNLP/musique) into `adapters/src/musique`.
 
 ```bash
-cd musique-parity-kit
+cd parity
 bash setup.sh
 source .venv/bin/activate
 ```
 
 The branch check expects `musique-adapter`. The kit detects the upstream repository by looking for `../*/evaluate_v1.0.py`, so a renamed ZIP extraction also works. If you have multiple copies, set `export MUSIQUE_UPSTREAM="/absolute/path/to/adapters/src/musique/MuSiQue"` before setup. It checks the upstream evaluator and all metrics against the vendored revision `922ac98f19a201998dbdae6d7f2887a5258dbdeb`.
 
-Setup installs from a fresh checkout of Harbor main into this work directory and freezes its SHA, installed packages, Docker base image and adapter revision in `runtime.json`. Both runners use that environment. Repeat jobs check the recorded environment. The ZIP includes a local `.gitignore`. All scripts, task inputs, reports and job logs live under `src/musique/.parity/`. Docker images are managed by your Docker installation.
+Setup installs from a fresh checkout of Harbor main into this work directory and freezes its SHA, installed packages, Docker base image and adapter revision in `runtime.json`. Both runners use that environment. Repeat jobs check the recorded environment. The ZIP includes a local `.gitignore`. 
 
 ## 2. Freeze the dev subset before spending
 

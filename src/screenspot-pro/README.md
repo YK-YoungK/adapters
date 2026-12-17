@@ -101,11 +101,9 @@ The local dataset root must contain `annotations/*.json` and `images/`, retainin
 
 ## Comparison with Original Benchmark (Parity)
 
-Parity experiments have **not** been run. `parity_experiment.json` is intentionally absent until step 6 records actual experiments. There is no original-benchmark fork, adapter PR, dataset PR, or parity-results PR yet.
-
-| Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
-|-------|-------|--------|------|--------------|-----------------------|---------------------|
-| Pending | Pending | action_acc | 0 | 1,581 per language | Not measured | Not measured |
+| Agent                  | Model               | Metric     | Runs | Dataset Size     | Original (mean ± SEM) | Harbor (mean ± SEM) |
+| ---------------------- | ------------------- | ---------- | ---: | ---------------- | --------------------: | ------------------: |
+| screenspot-gpt4x@1.0.0 | deepseek-v4.1-flash | action_acc |    3 | 50/1,581 (3.16%) |   0.013333 ± 0.006667 | 0.013333 ± 0.006667 |
 
 The implementation targets upstream repository commit [`dbe00114bc53a32c61c1a267786da85967710da8`](https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding/tree/dbe00114bc53a32c61c1a267786da85967710da8), specifically `models/gpt4x.py` for the positive prompt and parsing, and `eval_screenspot_pro.py::eval_sample_positive_gt` for scoring. Dataset revision: [`210e78d3844251110bff86c95835ebd37a6930fa`](https://huggingface.co/datasets/likaixin/ScreenSpot-Pro/tree/210e78d3844251110bff86c95835ebd37a6930fa).
 

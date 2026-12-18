@@ -229,13 +229,18 @@ from the pinned release. Downloaded data always undergoes the pinned checksum ch
 
 ## Comparison with Original Benchmark (Parity)
 
-The [original-side runner in the adapters fork](https://github.com/YK-YoungK/adapters/tree/1cae48c89c6dd064d9ceb25aa5d50bc8d1367dac/src/musique/parity)
+The [reproduction code for the original-side runner](https://github.com/YK-YoungK/adapters/tree/0b8e0185bbf1bd50f1782c4dd3467e688b889278/src/musique/parity)
 reads official JSONL directly and invokes the upstream evaluator. The Harbor
 agent reads generated instructions. Both use the same model client. See the
 [reproduction guide](./parity/README.md), [adapter PR](https://github.com/harbor-framework/adapters/pull/79),
-[dataset PR](https://github.com/harbor-framework/harbor-datasets/pull/376) and [saved runs on Hugging Face](https://huggingface.co/datasets/YK-YoungK/musique-parity-experiments/tree/552d4e136493e086e0f4257630c934ed1137955f/adapters/musique).
+[dataset PR](https://github.com/harbor-framework/harbor-datasets/pull/376),
+[Hugging Face parity PR](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/378)
+and [saved runs](https://huggingface.co/datasets/YK-YoungK/musique-parity-experiments/tree/dd6f26504ee911ab7ffbbb5ca0e13ce6712d4907/adapters/musique).
+
 The shared parity repository reached its file limit during upload. The runs
-and [all-dev oracle re-audit](https://huggingface.co/datasets/YK-YoungK/musique-parity-experiments/blob/9f1270a6981fbadf124f72b14aa46890fb0c9ed8/adapters/musique/oracle/all-dev/audit/audit.json) are hosted in a separate public repository.
+and [all-dev oracle re-audit](https://huggingface.co/datasets/YK-YoungK/musique-parity-experiments/blob/dd6f26504ee911ab7ffbbb5ca0e13ce6712d4907/adapters/musique/oracle/all-dev/audit/audit.json) are hosted in a separate public repository.
+For new runs, use the reproduction kit at `0b8e0185` linked above. It includes
+setup and snapshot checks added after the runner linked in the mirror README.
 
 We grouped the 2,417 Ans dev IDs by hop count and sorted each group by ascending
 SHA-256 of `musique-pr79-dev-v1`, a newline and the upstream ID. We interleaved
@@ -247,9 +252,10 @@ The runs used Harbor [0.28.0](https://github.com/harbor-framework/harbor/tree/88
 and [adapter revision 1787e1e](https://github.com/YK-YoungK/adapters/tree/1787e1e19f0dd1d4e7b689899fa833bed49c6ceb/src/musique).
 Both sides requested `deepseek-v4.1-flash` through 2077AI at temperature 0 with
 a 65,536-token output limit and `"thinking": {"type": "disabled"}`. All 432
-formal responses included reasoning despite that setting. The table uses the
-returned model ID. Scores are on a 0–1 scale with sample SEM. The observed
-run ranges overlap for all eight metrics, counting a shared endpoint.
+formal responses included reasoning despite that setting. The historical lock
+recorded the route alias. The table uses `deepseek-v4-1-flash-261017`, the ID
+observed in the saved responses. Scores are on a 0–1 scale with sample SEM.
+The run ranges overlap for all eight metrics, counting a shared endpoint.
 
 | Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
 |---|---|---|---:|---|---:|---:|
@@ -286,7 +292,7 @@ uv run python src/musique/task-template/tests/upstream/evaluate_v1.0.py \
   In `4hop3__324979_836463_161616_77103`, the prefix signals four hops and the
   suffix lists the component question IDs. Across all 4,834 answerable dev records
   the hop count equals the number of supporting paragraphs. It does not identify
-  which paragraphs support the answer. [Saved reasoning](https://huggingface.co/datasets/YK-YoungK/musique-parity-experiments/blob/552d4e136493e086e0f4257630c934ed1137955f/adapters/musique/original_parity/original-1/traces/ans-dev-4hop3-324979-836463-161616-77103.json)
+  which paragraphs support the answer. [Saved reasoning](https://huggingface.co/datasets/YK-YoungK/musique-parity-experiments/blob/dd6f26504ee911ab7ffbbb5ca0e13ce6712d4907/adapters/musique/original_parity/full/original-1/traces/ans-dev-4hop3-324979-836463-161616-77103.json)
   shows the model using this hint. We retain the ID to reproduce the recorded
   comparison. The effect on scores relative to neutral IDs is unknown.
 

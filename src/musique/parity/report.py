@@ -2,6 +2,7 @@
 
 import argparse
 from collections import defaultdict
+from datetime import datetime
 import filecmp
 import hashlib
 import json
@@ -21,7 +22,7 @@ SIDES = ("original", "harbor")
 AGENT = "musique-one-call@1.0.0"
 ADAPTER_PR = "https://github.com/harbor-framework/adapters/pull/79"
 DATASET_PR = "https://github.com/harbor-framework/harbor-datasets/pull/376"
-ORIGINAL_RUNNER = "https://github.com/YK-YoungK/adapters/tree/1cae48c89c6dd064d9ceb25aa5d50bc8d1367dac/src/musique/parity"
+ORIGINAL_RUNNER = "https://github.com/YK-YoungK/adapters/tree/0b8e0185bbf1bd50f1782c4dd3467e688b889278/src/musique/parity"
 UPSTREAM = "https://github.com/StonyBrookNLP/MuSiQue"
 
 
@@ -140,9 +141,11 @@ def verified_scores(variant, folder, reference, official, from_traces):
 def returned_model(cfg):
     recorded = read_json(Path("returned-model.json"))
     model = recorded["model"]
-    # The first experiment recorded only the response ID and locked the route
-    # alias. Its individual responses are still checked against this ID below.
-    legacy = "requested_model" not in recorded and cfg["snapshot"] == cfg["model"]
+    # Only the original, alias-locked experiment lacks a requested_model field.
+    # Its individual responses are still checked against the observed snapshot.
+    legacy = ("requested_model" not in recorded
+              and cfg["snapshot"] == cfg["model"] == "deepseek-v4.1-flash"
+              and model == "deepseek-v4-1-flash-261017")
     if not model or (not legacy and (
             recorded.get("requested_model") != cfg["model"] or model != cfg["snapshot"])):
         raise ValueError("Recorded model differs from the locked route or snapshot")
@@ -248,17 +251,10 @@ def parity_metrics(rows):
     return [{k: v for k, v in row.items() if k not in {"per_question_mse", "ranges_overlap"}} for row in rows]
 
 
-def write_report(pairs, finished, protocol):
-    metrics = verified_metrics(pairs)
+def report_entry(pairs, finished, protocol, metrics):
     settings = protocol["client"]
     runtime = protocol["runtime"]
     model = returned_model(settings)
-    base = Path("report")
-    n = len(pairs)
-    for trial, pair in enumerate(pairs, 1):
-        for side, result in pair.items():
-            write_json(base / "hf/adapters/musique/results_collection" / f"result_{side}_trial{trial}.json",
-                       {"model": model, "agent": AGENT, **result})
     links = {
         "original_parity_repo": os.getenv("PARITY_ORIGINAL_FORK", ORIGINAL_RUNNER).strip(),
         "dataset_pr": os.getenv("PARITY_DATASET_PR", DATASET_PR).strip(),
@@ -278,11 +274,23 @@ def write_report(pairs, finished, protocol):
               "extension and the 72-task paired runs. See protocol.json and manifest.json for the immutable "
               "runtime revisions, install and inference settings, and per-record prompt digests.")
     entry = {"adapter_name": "musique", "agent": AGENT, "model": model, "date": max(finished)[:10],
-             "adapted_benchmark_size": 7251, "parity_benchmark_size": 72, "number_of_runs": n,
+             "adapted_benchmark_size": 7251, "parity_benchmark_size": 72, "number_of_runs": len(pairs),
              "notes": notes, "original_parity_repo": links["original_parity_repo"], "adapter_pr": [ADAPTER_PR],
              "dataset_pr": [links["dataset_pr"]] if links["dataset_pr"] else [],
              "parity_pr": [links["parity_pr"]] if links["parity_pr"] else [],
              "metrics": parity_metrics(metrics)}
+    return entry, links
+
+
+def write_report(pairs, finished, protocol):
+    metrics = verified_metrics(pairs)
+    entry, links = report_entry(pairs, finished, protocol, metrics)
+    base = Path("report")
+    n, model, notes = len(pairs), entry["model"], entry["notes"]
+    for trial, pair in enumerate(pairs, 1):
+        for side, result in pair.items():
+            write_json(base / "hf/adapters/musique/results_collection" / f"result_{side}_trial{trial}.json",
+                       {"model": model, "agent": AGENT, **result})
     write_json(base / "parity_experiment.json", [entry])
     write_json(base / "comparison.json", metrics)
     table = ["## Comparison with Original Benchmark (Parity)", "", notes, "",
@@ -313,13 +321,27 @@ def write_report(pairs, finished, protocol):
 
 
 def copy_evidence(source, dest):
+    # Never package links to unrelated host files, including nested ones.
+    exclude = shutil.ignore_patterns("__pycache__", "*.pyc", ".lock", ".venv", ".DS_Store")
+
+    def check_link(path):
+        if path.is_symlink():
+            raise ValueError(f"Symlink in evidence: {path}")
+
+    def ignore(folder, names):
+        skipped = exclude(folder, names)
+        folder = Path(folder)
+        for name in set(names) - skipped:
+            check_link(folder / name)
+        return skipped
+
+    for path in (*source.parents, source):
+        check_link(path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
     if source.is_dir():
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".lock", ".venv", ".DS_Store")
-        shutil.copytree(source, dest, ignore=ignore)
+        shutil.copytree(source, dest, symlinks=True, ignore=ignore)
     else:
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, dest)
+        shutil.copy2(source, dest, follow_symlinks=False)
 
 
 def oracle_summary(job_dir, audit_dir, count):
@@ -337,35 +359,68 @@ def oracle_summary(job_dir, audit_dir, count):
     return audit
 
 
-def verify_oracle(job_dir, audit_dir, count, tasks_dir=None):
+def replay_job(job_dir, audit_dir, saved, tasks_dir, *, require_perfect):
     """Replay the actual job and compare its exports without rewriting the saved audit."""
     from musique.audit import audit_job
 
-    saved = oracle_summary(job_dir, audit_dir, count)
+    # The original job and tasks may have moved. Validate provenance without
+    # requiring the uploader to reproduce the experiment machine's paths.
+    if (datetime.fromisoformat(saved["audited_at"]).tzinfo is None
+            or not all(Path(saved[k]).is_absolute() for k in ("tasks_dir", "job_dir"))):
+        raise ValueError(f"Invalid audit provenance in {audit_dir}")
     if tasks_dir is None:
         tasks_dir = Path(saved["tasks_dir"])
     if not tasks_dir.is_dir():
-        raise ValueError(f"Missing oracle tasks at {tasks_dir}. Supply the matching generated tasks.")
+        raise ValueError(f"Missing tasks at {tasks_dir}. Supply the matching generated tasks.")
     with tempfile.TemporaryDirectory() as tmp:
         replay_dir = Path(tmp)
-        replay = audit_job(tasks_dir, job_dir, replay_dir, require_perfect=True)
-        # Absolute paths and the time of this replay can legitimately differ.
-        for field in ("status", "split", "require_perfect", "agents", "environments",
+        replay = audit_job(tasks_dir, job_dir, replay_dir, require_perfect=require_perfect,
+                           require_verifier_logs=True)
+        for field in ("status", "evidence", "split", "require_perfect", "agents", "environments",
                       "job_started_at", "job_finished_at", "expected_tasks", "audited_trials",
                       "aggregate", "official_metrics"):
             if saved[field] != replay[field]:
-                raise ValueError(f"Oracle replay differs from {audit_dir}/audit.json in {field}")
+                raise ValueError(f"Replay differs from {audit_dir}/audit.json in {field}")
+        if saved["exports"].keys() != replay["exports"].keys():
+            raise ValueError(f"Unexpected audit exports in {audit_dir}")
+        export_root = Path(saved["exports"]["ans"]["gold"]).parent
+        if not export_root.is_absolute():
+            raise ValueError(f"Invalid audit export path in {audit_dir}")
         for variant in VARIANTS:
-            for suffix in ("gold.jsonl", "predictions.jsonl", "official_metrics.json"):
-                name = f"{variant}_{suffix}"
+            exported = saved["exports"][variant]
+            expected = replay["exports"][variant]
+            if exported.keys() != expected.keys() or exported["records"] != expected["records"]:
+                raise ValueError(f"Incorrect {variant} export metadata in {audit_dir}")
+            for kind in ("gold", "predictions", "official_metrics"):
+                name = Path(expected[kind]).name
+                if Path(exported[kind]) != export_root / name:
+                    raise ValueError(f"Incorrect audit export path for {name} in {audit_dir}")
                 if not filecmp.cmp(audit_dir / name, replay_dir / name, shallow=False):
-                    raise ValueError(f"Oracle replay differs from saved export: {audit_dir / name}")
+                    raise ValueError(f"Replay differs from saved export: {audit_dir / name}")
+
+
+def verify_oracle(job_dir, audit_dir, count, tasks_dir=None):
+    saved = oracle_summary(job_dir, audit_dir, count)
+    replay_job(job_dir, audit_dir, saved, tasks_dir, require_perfect=True)
 
 
 def copy_oracle(job, audit, dest_job, dest_audit, count, tasks=None):
     copy_evidence(job, dest_job)
     copy_evidence(audit, dest_audit)
     verify_oracle(dest_job, dest_audit, count, tasks)
+
+
+def verify_model_job(folder, stage, number, model):
+    job = folder / f"harbor-{number}"
+    audit = folder / f"harbor-{number}-audit"
+    saved = read_json(audit / "audit.json")
+    agent, = saved["agents"]
+    if (saved["require_perfect"] is not False
+            or f"{agent['name']}@{agent['version']}" != AGENT or agent["model_info"]["name"] != model
+            or saved["audited_trials"] != 3 * STAGES[stage] or saved["split"] != "dev"):
+        raise ValueError(f"Unexpected model job in {job}")
+    tasks = Path("tasks") / stage
+    replay_job(job, audit, saved, tasks if tasks.is_dir() else None, require_perfect=False)
 
 
 def stage_evidence(output, full_job, full_audit, full_tasks=None):
@@ -383,17 +438,17 @@ def stage_evidence(output, full_job, full_audit, full_tasks=None):
             oracle_summary(job, audit, 3 * ids)
             oracles.append((stage, job, audit))
     if full_job:
-        full_job, full_audit = full_job.resolve(), full_audit.resolve()
         oracle_summary(full_job, full_audit, 7251)
     elif not oracles:
         raise ValueError("Missing oracle evidence. Run python harbor_run.py smoke9 1 --oracle "
                          "or supply --full-oracle-job and --full-oracle-audit.")
 
     # A prior successful finish may no longer describe the runs on disk.
-    pairs, _ = load_runs(full_runs)
+    pairs, finished = load_runs(full_runs)
     metrics = verified_metrics(pairs)
-    if (entry["metrics"] != parity_metrics(metrics) or read_json(base / "comparison.json") != metrics
-            or entry["model"] != returned_model(read_json(Path("protocol.json"))["client"])):
+    protocol = read_json(Path("protocol.json"))
+    expected, _ = report_entry(pairs, finished, protocol, metrics)
+    if entry != expected or read_json(base / "comparison.json") != metrics:
         raise ValueError("Report differs from verified runs. Run python report.py finish again.")
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         tree = Path(temporary) / "evidence"
@@ -420,6 +475,7 @@ def stage_evidence(output, full_job, full_audit, full_tasks=None):
                 for tail in ("", "-audit", "-traces", "-config.json", "-protocol.json"):
                     item = f"harbor-{n}{tail}"
                     copy_evidence(runs / item, dest / "harbor_parity" / stage / item)
+                verify_model_job(dest / "harbor_parity" / stage, stage, n, protocol["client"]["model"])
                 for recovery in sorted(runs.glob(f"harbor-{n}-recovery-*")):
                     copy_evidence(recovery, dest / "harbor_parity" / stage / recovery.name)
         oracle = dest / "oracle"
@@ -445,7 +501,8 @@ def stage_evidence(output, full_job, full_audit, full_tasks=None):
                       "From that parity directory, with the environment active, use "
                       "`PYTHONPATH=\"$PWD:$PWD/../src\" UV_NO_PROJECT=1 harbor run -c config.yaml` "
                       "for one new 72-task Harbor run. This uses API credits. "
-                      "The client and runtime record is in `protocol.json`.\n")
+                      "Use a fresh checkout or change both the job and trace directories for each independent repeat. "
+                      "Otherwise the agent can reuse cached responses. The client and runtime record is in `protocol.json`.\n")
         tree.rename(output)
     print(f"Local evidence copied to {output}/adapters/musique. {status}")
     return 0

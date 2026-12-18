@@ -169,7 +169,8 @@ If a range fails, preserve the measurements. Inspect errors and timeouts, compar
 `finish` checks all run ranges before writing a report. Set `PARITY_HF_PR` to
 the upstream Hugging Face discussion URL when available. `PARITY_ORIGINAL_FORK`
 and `PARITY_DATASET_PR` override the linked runner and dataset PR. Rerun
-`python report.py finish` to refresh the links without inference.
+`python report.py finish` to refresh the links without inference. Keep these
+variables consistent between `finish` and `stage` so the metadata matches.
 
 From the original work directory containing the smoke and full runs, use the
 following command to include the audited all-dev oracle.
@@ -181,11 +182,14 @@ python report.py stage --output report/evidence \
 ```
 
 For a subset-only bundle, omit the full oracle flags after completing the smoke
-oracle above. Staging requires a fresh output directory, rechecks the paired
-runs and overlap, and replays each copied oracle job against the generated
-tasks. If the summary or any of the six exports differs from the saved audit,
-staging stops. Use `--full-oracle-tasks PATH` if the dev tasks moved. To check
-an existing bundle, see `uv run --locked python report.py verify-oracle --help`.
+oracle above. Staging rejects symbolic links and stale metadata. It replays
+the copied Harbor model and oracle jobs, checking trial results, predictions,
+rewards, diagnostics and the six exports for each job. Only the oracle must
+score perfectly. No new requests or Docker jobs are needed.
+
+Keep the generated tasks in `tasks/<stage>/` or at their recorded paths. Use
+`--full-oracle-tasks PATH` if the dev tasks moved. To check an existing oracle
+bundle, see `uv run --locked python report.py verify-oracle --help`.
 
 The bundle in `report/evidence/adapters/musique/` includes both smoke stages
 and the full runs for each side, the Harbor job in `config.yaml`, the shared

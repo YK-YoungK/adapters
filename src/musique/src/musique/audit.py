@@ -90,7 +90,8 @@ def _require_perfect_reward(reward: dict, task_name: str) -> None:
 
 
 def audit_job(
-    tasks_dir: Path, job_dir: Path, output_dir: Path, *, require_perfect: bool = False
+    tasks_dir: Path, job_dir: Path, output_dir: Path, *, require_perfect: bool = False,
+    require_verifier_logs: bool = False,
 ) -> dict:
     """Verify coverage and saved scores; export inputs for official reproduction.
 
@@ -138,24 +139,32 @@ def audit_job(
         prediction = _read_json(prediction_path)
         regenerated = verifier.score_prediction(prediction, task["gold"])
         saved = _read_json(trial_dir / "verifier/reward.json")
-        if "variant" in saved or "group_id" in saved:
+        scalar = regenerated["answer_f1"]
+        if regenerated["variant"] == 1:
+            scalar = regenerated["sufficiency_correct"] * (scalar if regenerated["answerable"] else 1)
+        legacy = "variant" in saved or "group_id" in saved
+        if legacy:
             # Legacy jobs carried private grouping fields in reward.json.
             # Validate their complete schema, including an optional old scalar.
             aggregate_rewards([saved])
             expected = regenerated.copy()
             if "reward" in saved:
-                value = regenerated["answer_f1"]
-                if regenerated["variant"] == 1:
-                    value = (
-                        regenerated["answer_f1"] * regenerated["sufficiency_correct"]
-                        if regenerated["answerable"] else regenerated["sufficiency_correct"]
-                    )
-                expected["reward"] = value
+                expected["reward"] = scalar
         else:
             aggregate_trial_metrics([saved])
             expected = verifier.public_metrics(regenerated)
         if expected != saved:
             raise ValueError(f"Saved reward does not match the exported prediction: {trial_dir}")
+        # Staging requires both auxiliary files for current jobs. Older archives
+        # may omit them, but any files present must agree with the replay.
+        diagnostics = trial_dir / "verifier/diagnostics.json"
+        reward_text = trial_dir / "verifier/reward.txt"
+        if (require_verifier_logs and not legacy) or diagnostics.exists():
+            if _read_json(diagnostics) != {"valid_prediction": True, "error": None, "scores": regenerated}:
+                raise ValueError(f"Diagnostics differ from replay: {diagnostics}")
+        if (require_verifier_logs and not legacy) or reward_text.exists():
+            if float(reward_text.read_text(encoding="utf-8")) != scalar:
+                raise ValueError(f"Diagnostic reward differs from replay: {reward_text}")
         recorded_verifier = result.get("verifier_result")
         if not isinstance(recorded_verifier, dict) or recorded_verifier.get("rewards") != saved:
             raise ValueError(f"Trial result rewards differ from verifier/reward.json: {trial_dir}")

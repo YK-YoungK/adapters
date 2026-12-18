@@ -165,9 +165,9 @@ def prepare():
             if task_prompt != template.substitute(instruction=row["instruction"]):
                 raise ValueError(f"Generated instruction differs from original: {task.name}")
             picture = DATA / "images" / row["img_filename"]
-            if picture.read_bytes() != (task / "environment/screenshot.png").read_bytes():
+            if picture.read_bytes() != (task / "environment" / f"screenshot-{task.name}.png").read_bytes():
                 raise ValueError(f"Generated PNG differs from original: {task.name}")
-            gold = json.loads((task / "tests/expected.json").read_text())
+            gold = json.loads((task / "tests" / f"expected-{task.name}.json").read_text())
             if gold != {k: row[k] for k in ("id", "bbox", "img_size")}:
                 raise ValueError(f"Generated gold differs from original: {task.name}")
             meta = tomllib.loads((task / "task.toml").read_text())["metadata"]

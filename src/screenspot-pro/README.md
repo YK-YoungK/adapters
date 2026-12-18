@@ -2,25 +2,25 @@
 
 ## Overview
 
-This adapter converts the official [ScreenSpot-Pro dataset](https://huggingface.co/datasets/likaixin/ScreenSpot-Pro) into one Harbor task per screenshot and grounding instruction. The pinned dataset contains **1,581 tasks** across 26 annotation files: 23 professional applications and three operating-system interfaces. English is the default; Chinese instructions are available with `--language cn`, generating the same 1,581 examples as a separate language configuration. No examples are excluded.
+This adapter converts the official [ScreenSpot-Pro dataset](https://huggingface.co/datasets/likaixin/ScreenSpot-Pro) into one Harbor task per screenshot and grounding instruction. The pinned dataset contains **1,581 tasks** across 26 annotation files covering 23 professional applications and three operating-system interfaces. English is the default. Chinese instructions are available with `--language cn`, generating the same 1,581 examples as a separate language configuration. No examples are excluded.
 
-The adapter preserves the original screenshots, selected instruction text, bounding boxes, and point-in-box scoring. It supplies a Linux container, a file-based response interface, and annotation-derived oracle answers. Implementation is prepared for step 3 of the [adapter guide](../../docs/adapters.mdx); full Docker oracle verification remains pending. No parity, registry publication, or PR is claimed.
+The adapter preserves the original screenshots, instruction text, bounding boxes and inclusive point-in-box scoring. It adds a file-based response interface and a separate verifier. Both parity parsers allow spaces after commas. The [parity results](#comparison-with-original-benchmark-parity) use the saved responses from the December 2026 runs.
 
 ## What is ScreenSpot-Pro?
 
 [ScreenSpot-Pro](https://gui-agent.github.io/grounding-leaderboard/) evaluates whether a vision model can locate a UI element described by an instruction in a high-resolution screenshot. It covers development, creative tools, CAD, scientific applications, office software, and operating-system interfaces. It is a static screenshot benchmark, so executing the applications depicted in the screenshots is unnecessary. See the [paper](https://arxiv.org/abs/2504.07981) and [original evaluation repository](https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding).
 
-Each prediction resolves to a normalized click point. A task earns reward `1` when the point lies inside the annotated bounding box, including its boundary, and `0` otherwise. The mean task reward is the upstream overall `action_acc` (micro-average); multiply by 100 for percentage accuracy. The dataset contains 977 text targets and 604 icon targets.
+Each prediction resolves to a normalized click point. A task earns reward `1` when the point lies inside the annotated bounding box, including its boundary, and `0` otherwise. The mean task reward is the upstream overall `action_acc` (micro-average). Multiply by 100 for percentage accuracy. The dataset contains 977 text targets and 604 icon targets.
 
 ## Adapter Features
 
 - Downloads from the official Hugging Face repository at a pinned revision, with caching and an offline local-directory option.
 - Generates stable language-prefixed task IDs from original annotation IDs, such as `en-android-studio-macos-0`.
-- Preserves the positive-grounding user prompt and response parsing used by upstream `models/gpt4x.py`; the agent writes its raw response to `/workspace/prediction.txt`.
+- Uses the upstream positive-grounding prompt with file instructions for Harbor agents. The agent writes its raw response to `/workspace/prediction.txt`.
 - Copies the screenshot at its original resolution into the container. Ground-truth annotations and oracle answers remain outside the environment build context.
 - Uses the upstream inclusive, normalized point-in-box criterion, with no IoU threshold, padding, rounding of target bounds, or coordinate clamping.
 - Creates a deterministic oracle from the center of each reference bounding box. No model calls or GPU are needed for generation or oracle verification.
-- Includes an oracle-default Docker run configuration. Custom model agents and parity work belong to the later workflow steps.
+- Includes a Docker oracle configuration and a custom parity agent, [`screenspot-gpt4x@1.0.0`](parity/harbor_side.py). It reads the task image and target, calls the same GPT4X client as the original evaluator and saves the unedited reply for grading.
 
 ## Generated Task Structure
 
@@ -31,135 +31,132 @@ screenspot-pro/
     ├── instruction.md
     ├── environment/
     │   ├── Dockerfile
-    │   └── screenshot.png
+    │   └── screenshot-en-android-studio-macos-0.png
     ├── solution/
     │   ├── solve.sh
     │   └── answer.txt
     └── tests/
+        ├── Dockerfile
         ├── test.sh
         ├── verify.py
-        ├── expected.json       # Private reference annotation
+        ├── expected-en-android-studio-macos-0.json
         └── UPSTREAM_LICENSE
 ```
 
-Every `task.toml` uses schema version `"1.0"`, a namespaced task name, and attribution to the original benchmark authors. The agent receives the screenshot at `/workspace/screenshot.png`. The oracle copies its prepared response into `/workspace/prediction.txt`; the verifier writes `/logs/verifier/reward.txt`.
+The build inputs include the task ID because packed tasks share a timestamp. This avoids [Docker cache collisions](https://github.com/harbor-framework/harbor/issues/3827) between equal-size files. The runtime path remains `/workspace/screenshot.png`. Harbor transfers `/workspace/prediction.txt` to the separate verifier. It writes diagnostics to `/logs/verifier/result.json` and publishes `/logs/verifier/reward.txt` only after grading a valid reference annotation.
 
 ## Run Evaluation / Harness
 
-Registry evaluation is unavailable until the dataset is published in the later registration step. After publication, the expected namespace is `screenspot-pro/screenspot-pro`; do not use registry commands to validate this unpublished implementation.
-
-Generate tasks using the next section, then run the following on a Docker-capable machine:
+All commands below start at the **adapters repository root** unless specified. Generate the tasks as shown under Usage, then run with Harbor 0.28.0 and Docker.
 
 ```bash
-# Default agent is oracle.
-harbor run -c run_screenspot-pro.yaml
-
-# Equivalent full-dataset invocation.
-harbor run -p datasets/screenspot-pro -a oracle
-
-# Single-task smoke check before the full run.
+# One trial
 harbor trial start -p datasets/screenspot-pro/en-android-studio-macos-0 -a oracle
+
+# Full English oracle
+harbor run -c src/screenspot-pro/run_screenspot-pro.yaml
 ```
 
-The reference configuration writes results under `jobs/`. Confirm 100% oracle reward and inspect any infrastructure failures before proceeding to step 4. Docker builds and the full oracle run have not been executed here; they are left for manual verification. Record the Harbor version/revision used with those results. The repository guide's compatibility baseline is Harbor commit `99218a4611e3bd76e49ce3b5f977e8c8134ad3ac`.
+Expect 1,581 valid rewards of one and no errors under `jobs/`. The [previous separate-verifier oracle](https://huggingface.co/datasets/YK-YoungK/screenspot-pro-parity-experiments/tree/bc0de4731dae6eea7bfbcb6e208d2a044c0edfcb/adapters/screenspot-pro/oracle) passed all tasks before the parser and packed-file changes. Regenerate old task directories before checking the revised template. Registry publication is pending.
 
 ## Usage: Create Task Directories
 
 ```bash
-cd src/screenspot-pro
-uv sync --locked
-uv run screenspot-pro --output-dir datasets/screenspot-pro
+uv sync --project src/screenspot-pro --locked
+uv run --project src/screenspot-pro screenspot-pro --output-dir datasets/screenspot-pro
 
-# Small generation smoke check.
-uv run screenspot-pro --output-dir /tmp/screenspot-pro-smoke --limit 3
+# Frozen English parity sample in its own directory
+uv run --project src/screenspot-pro screenspot-pro --split parity --output-dir datasets/screenspot-pro-parity
 
-# Select original IDs or generated directory IDs.
-uv run screenspot-pro --output-dir /tmp/screenspot-pro-selected \
+# Select original IDs or generated directory IDs
+uv run --project src/screenspot-pro screenspot-pro --output-dir datasets/screenspot-pro-selected \
   --task-ids android_studio_macos_0 en-inventor-windows-60
 
-# Use an already downloaded official dataset; no network download is needed.
-uv run screenspot-pro --dataset-dir /path/to/ScreenSpot-Pro \
-  --output-dir datasets/screenspot-pro
-
-# Chinese configuration; use a separate output directory for separate reporting.
-uv run screenspot-pro --language cn \
-  --output-dir datasets/screenspot-pro-cn
+# Use a local dataset and Chinese instructions
+uv run --project src/screenspot-pro screenspot-pro --dataset-dir /path/to/ScreenSpot-Pro \
+  --language cn --output-dir datasets/screenspot-pro-cn
 ```
 
-The local dataset root must contain `annotations/*.json` and `images/`, retaining upstream relative image paths. It is the raw official dataset layout, not a third-party parquet conversion.
+Use the official dataset layout with `annotations/*.json` and `images/`, retaining upstream relative image paths.
 
 | Flag | Purpose |
 |------|---------|
 | `--output-dir` | Destination for generated task directories. |
+| `--split {full,parity}` | Default `full`. The `parity` split selects the 50 English IDs in [manifest.json](parity/manifest.json) before `--task-ids` or `--limit`. |
 | `--limit` | Generate the first N tasks in deterministic order after task selection. |
 | `--overwrite` | Replace existing selected task directories. |
 | `--task-ids` | Select original annotation IDs or generated directory IDs. |
-| `--language {en,cn}` | Select the upstream English or Chinese instruction; default `en`. |
+| `--language {en,cn}` | Select the upstream English or Chinese instruction. Default `en`. |
 | `--dataset-dir` | Use a local official dataset root instead of downloading. |
 | `--cache-dir` | Set the Hugging Face download cache location. |
 | `--revision` | Override the pinned Hugging Face dataset revision. |
 
 ## Comparison with Original Benchmark (Parity)
 
-| Agent                  | Model               | Metric     | Runs | Dataset Size     | Original (mean ± SEM) | Harbor (mean ± SEM) |
-| ---------------------- | ------------------- | ---------- | ---: | ---------------- | --------------------: | ------------------: |
-| screenspot-gpt4x@1.0.0 | deepseek-v4.1-flash | action_acc |    3 | 50/1,581 (3.16%) |   0.013333 ± 0.006667 | 0.013333 ± 0.006667 |
+| Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
+| --- | --- | --- | ---: | --- | ---: | ---: |
+| screenspot-gpt4x@1.0.0 | deepseek-v4-1-flash-261017 | action_acc | 3 | 50/1,581 (3.16%) | 0.060000 ± 0.020000 | 0.033333 ± 0.017638 |
 
-Check [parity/README.md](./parity/README.md) for instructions on how to run the parity experiments on both origin and harbor datasets.
+**Offline replay.** We rescored all 300 [saved replies](https://huggingface.co/datasets/YK-YoungK/screenspot-pro-parity-experiments/tree/bc0de4731dae6eea7bfbcb6e208d2a044c0edfcb/adapters/screenspot-pro) with both parsers. The archived scores use the strict [upstream parser](https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding/blob/dbe00114bc53a32c61c1a267786da85967710da8/models/gpt4x.py#L270-L297). Accepting spaces after commas made 189 more boxes scorable. Original `wrong_format` counts fell from 100 to 5 of 150 and Harbor counts from 99 to 5 of 150. All ten remaining failures were empty replies that reached the token limit. No new inference was used.
 
-The implementation targets upstream repository commit [`dbe00114bc53a32c61c1a267786da85967710da8`](https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding/tree/dbe00114bc53a32c61c1a267786da85967710da8), specifically `models/gpt4x.py` for the positive prompt and parsing, and `eval_screenspot_pro.py::eval_sample_positive_gt` for scoring. Dataset revision: [`210e78d3844251110bff86c95835ebd37a6930fa`](https://huggingface.co/datasets/likaixin/ScreenSpot-Pro/tree/210e78d3844251110bff86c95835ebd37a6930fa).
+The original runs scored **4, 4, 1** out of 50 and Harbor scored **3, 0, 2**. The ranges [0.02, 0.08] and [0.00, 0.06] overlap. The per-task mean squared difference between three-run success rates was 0.02666667. Only 14 of 300 replies succeeded, including just one icon hit per side. This limits how much the range overlap tells us about equivalence.
 
-For reference, the original English evaluation entry point, run inside a checkout at that commit with its model dependencies installed, is:
+The December 9–10 runs used [Harbor 0.28.0](https://github.com/harbor-framework/harbor/tree/7092ff0baa2fc6a7f094b83306de7ab616d03f02), the [pinned evaluator](https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding/tree/dbe00114bc53a32c61c1a267786da85967710da8) and [dataset revision 210e78d3](https://huggingface.co/datasets/likaixin/ScreenSpot-Pro/tree/210e78d3844251110bff86c95835ebd37a6930fa). Seed 42 selected the English tasks across six domains and two target types. Each side independently sent one full-resolution image and the same GPT4X prompt per task, with temperature 0, 2,048 maximum tokens, a 240-second timeout, no tools and no retries. The archived protocol used the alias `deepseek-v4.1-flash`. All 300 responses returned the dated ID in the table.
 
-```bash
-python eval_screenspot_pro.py \
-  --model_type gpt4o \
-  --screenspot_imgs /path/to/ScreenSpot-Pro/images \
-  --screenspot_test /path/to/ScreenSpot-Pro/annotations \
-  --task all --language en --gt_type positive --inst_style instruction \
-  --log_path ./results/screenspot-pro-en.json
-```
+### Reproduce the scores without model calls
 
-The upstream GPT wrapper requires `OPENAI_API_KEY`. This command documents the original harness; it is **not yet a matched parity recipe** for a Harbor CLI agent. Step 4 must agree the agent/model and implement matching prompts, image handling, parser, tools, and generation settings on both sides. After that work, use `harbor run -p datasets/screenspot-pro -a <agent> -m <model>` for the Harbor side and document the corresponding upstream implementation. Follow the guide's paired sanity-check and full-run order, with at least two runs per side and mean ± sample SEM calculated from raw run scores.
-
-## Notes & Caveats
-
-- The official dataset is approximately 3.38 GB. Generated tasks retain original images, so allow additional disk space for task copies and Docker images. `--limit` is useful for checking setup before generating the full dataset.
-- The 1,581-task count comes from the pinned annotation JSON files. The dataset's `eval.yaml` description says 1,585; that description is inconsistent with the actual data. English and Chinese are alternative language configurations of the same examples, not independent benchmark splits.
-- The selected upstream instruction is inserted verbatim. The GPT positive-grounding user prompt is preserved, with additional screenshot/output-file directions required by Harbor. Upstream's model API provides the image directly and uses a system instruction prohibiting external tools; Harbor CLI agents receive a screenshot file and use their own tools/system instructions. These interaction differences must be matched explicitly for later parity. This adapter does not claim equivalence to published model scores before that work.
-- The upstream parser expects compact numeric lists such as `[[0.25,0.50,0.30,0.55]]` or `[[0.275,0.525]]`. Spaces inside the brackets, signed numbers, and scientific notation do not match its regular expressions. A parsed point takes precedence over a parsed bounding box; otherwise the predicted box center is used. Malformed or missing responses receive zero reward.
-- `inventor_windows_60` has the upstream bounding box `[135,-1,151,19]`. It is retained unchanged, including the negative top edge; the oracle center is a valid point in the image. Clamping would change the benchmark's grading rule.
-- Source-platform metadata describes the screenshot, not the execution container. All tasks use Linux containers; Windows/macOS applications do not need to be installed. Annotation values are retained even where upstream prose or tables differ.
-- Only positive grounding with the upstream `instruction` style is adapted. No synthetic negative examples or alternative instruction variants are generated. No official positive examples are excluded.
-- Dataset downloads use an immutable revision by default. Supplying `--revision` or `--dataset-dir` changes the input provenance; record the chosen revision/source when reporting results. Remote revisions resolve to a commit recorded in task metadata. Local inputs are marked `local-unverified` because the adapter cannot attest their origin.
-- Ground-truth files belong only in `tests/` and `solution/`; the Docker context contains only the screenshot and runtime setup. Do not copy the complete dataset annotations into the agent environment.
-- The upstream code and dataset are MIT licensed. Adapted prompt/parser code retains upstream attribution; see the upstream repository's [license](https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding/blob/dbe00114bc53a32c61c1a267786da85967710da8/LICENSE).
-
-## Installation / Prerequisites
-
-Generation requires Python 3.11+ and `uv`. Each adapter is an independent project:
+Use a fresh output directory. The download selects only the measured runs. The upstream Python modules import PyTorch and Transformers even for scoring. No model weights, API key or Docker daemon are needed.
 
 ```bash
 cd src/screenspot-pro
-uv sync --locked
-uv run screenspot-pro --help
+uv run hf download YK-YoungK/screenspot-pro-parity-experiments --repo-type dataset \
+  --revision bc0de4731dae6eea7bfbcb6e208d2a044c0edfcb \
+  --include 'adapters/screenspot-pro/original_parity/*' \
+  --include 'adapters/screenspot-pro/harbor_parity/*' \
+  --exclude '*/.DS_Store' --exclude '*/.lock' --local-dir ../../tmp/saved
+uv run python parity/paths.py
+uv venv --python 3.12 ../../tmp/replay-env
+uv pip install --python ../../tmp/replay-env/bin/python --torch-backend cpu \
+  torch==2.10.0 transformers==5.5.4 openai==2.24.0 pillow tqdm
+../../tmp/replay-env/bin/python parity/rescore.py ../../tmp/saved/adapters/screenspot-pro \
+  --output ../../tmp/rescored
 ```
 
-Harbor is an external dependency: install it with `uv tool install harbor`. Docker must be installed and running on the machine performing step 3 verification. Dataset generation and local unit checks do not require Docker. The official dataset is public; model API credentials are unnecessary for generation and oracle verification. Later non-oracle evaluation requires an agent capable of viewing the screenshot and any credentials required by that agent.
+[`rescore.py`](parity/rescore.py) verifies the archived protocol, task and request hashes, original reports, Harbor artifacts and dated response IDs. It checks both scorers on every reply and writes `metric.json`, `comparison.json`, token counts in `usage.json` and six rescored summaries under `score_summaries/`. Following the [Hugging Face submission format](https://huggingface.co/datasets/harborframework/parity-experiments), `results_collection/result_{original,harbor}_run{1,2,3}.json` contains byte-for-byte copies of the native reports. The original evaluator writes `official.json` and Harbor writes `job/result.json`. Both preserve their historical strict-parser scores. For **new** paired runs, see the [parity kit](parity/README.md).
 
-Local checks (no Docker or model calls):
+[Adapter PR #94](https://github.com/harbor-framework/adapters/pull/94) · [Dataset PR #377](https://github.com/harbor-framework/harbor-datasets/pull/377) · [Original run code in the adapter fork](https://github.com/YK-YoungK/adapters/tree/990b8c279c05dcb3fe8819d84dfb95a3feaf0136/src/screenspot-pro/parity) · [Hugging Face parity PR #380](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/380) · [Rescored results and oracle evidence](https://huggingface.co/datasets/YK-YoungK/screenspot-pro-parity-experiments/tree/89148829a7aec2780548368aa1af051c843eaa29/adapters/screenspot-pro)
+
+## Notes & Caveats
+
+- The 1,581 generated English tasks occupy about 3.37 GB of file contents. Allow additional space for the source cache, containers and logs. Use `--limit 3` for a small check.
+- The 1,581-task count comes from the pinned annotation JSON files. The dataset's `eval.yaml` description lists 1,585 in error. English and Chinese are alternative language configurations of the same examples, not independent benchmark splits.
+- Harbor instructions include screenshot and submission paths and explain the permitted spaces. The parity client extracts the verbatim English target and rebuilds the upstream prompt on each side. General CLI agents may use different system prompts, tools and image handling.
+- Both parsers accept compact or spaced normalized boxes (`[[0.25, 0.50, 0.30, 0.55]]`) and points (`[[0.275,0.525]]`). The sole extension to upstream syntax is optional ASCII spaces after commas, so default JSON serialization works. Spaces before commas, tabs, signs and scientific notation remain unsupported. A parsed point takes precedence over a box. Otherwise scoring uses the box center. Missing or malformed answers earn zero. Invalid verifier assets leave the trial unscored.
+- [Upstream issue #32](https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding/issues/32) reports label errors. In `blender_windows_19` the X-axis request points to the green Y arrow. In `matlab_macos_41` the font-weight request points to FontSize. In `inventor_windows_60` the redo request points to the Undo dropdown. `pycharm_macos_36` and `pycharm_macos_69` share an image and instruction but have different boxes. The adapter retains the pinned annotations.
+- `inventor_windows_60` has the upstream bounding box `[135,-1,151,19]`. It is retained unchanged, including the negative top edge. The oracle submits the valid center point because signed box coordinates are unsupported. Clamping would change the benchmark's grading rule.
+- Source-platform metadata describes the screenshot, not the execution container. All tasks use Linux containers. Windows/macOS applications do not need to be installed. Annotation values are retained even where upstream prose or tables differ.
+- Only positive grounding with the upstream `instruction` style is adapted. No synthetic negative examples or alternative instruction variants are generated. No official positive examples are excluded.
+- Dataset downloads use an immutable revision by default. Supplying `--revision` or `--dataset-dir` changes the input provenance. Record the chosen revision/source when reporting results. Remote revisions resolve to a commit recorded in task metadata. Local inputs are marked `local-unverified` because the adapter cannot attest their origin.
+- Ground truth stays in `tests/` and `solution/`. The agent build context contains only the screenshot and runtime setup.
+- The upstream code and dataset are MIT licensed. Adapted prompt/parser code retains upstream attribution. See the upstream repository's [license](https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding/blob/dbe00114bc53a32c61c1a267786da85967710da8/LICENSE).
+
+## Installation / Prerequisites
+
+Generation requires Python 3.11+ and uv. The reference run configuration uses Harbor 0.28.0 and Docker with Compose v2. Generation, oracle runs and offline rescoring do not require a model API key.
 
 ```bash
-# From src/screenspot-pro:
-uv run python -m unittest discover -s tests -v
-
-# From the repository root:
+# From the adapters repository root
+uv sync --project src/screenspot-pro --locked
+uv run --project src/screenspot-pro screenspot-pro --help
+uv run --project src/screenspot-pro python -m unittest discover -s src/screenspot-pro/tests -v
 python scripts/validate_adapter.py screenspot-pro
+
+# Optional integration test with Harbor on PATH and Docker running
+SCREENSPOT_TEST_HARBOR=docker uv run --project src/screenspot-pro python -m unittest discover \
+  -s src/screenspot-pro/tests -p test_harbor.py -v
 ```
 
-The repository validator covers the full submission workflow. At this WIP stage it
-reports a missing `parity_experiment.json`, which belongs to step 6. Do not invent
-parity results to satisfy that later-stage check.
+Install the matching CLI with `uv tool install harbor==0.28.0` if needed. The integration test checks four separate-verifier trials, including a deliberately damaged reference file.
 
 ## Troubleshooting
 
@@ -167,7 +164,7 @@ parity results to satisfy that later-stage check.
 - **Download failure:** retry with a writable `--cache-dir`, or download the pinned official dataset on a connected machine and supply `--dataset-dir`.
 - **Missing images:** ensure `--dataset-dir` points to the root containing both `annotations/` and `images/`, with original subdirectories intact.
 - **Existing tasks:** use a clean output directory or `--overwrite` when regenerating after code/data changes. Keep languages and subsets in separate directories to avoid accidentally evaluating a mixed set.
-- **Zero reward:** inspect `/logs/verifier/` in the Harbor trial output and the agent's `/workspace/prediction.txt`. Check exact upstream numeric formatting and normalized coordinates, including whether an image-viewing tool resized the screenshot.
+- **Zero reward:** inspect `/logs/verifier/` in the Harbor trial output and the agent's `/workspace/prediction.txt`. Check coordinate syntax and normalized coordinates, including whether an image-viewing tool resized the screenshot.
 - **Task selection fails:** use the original ID from annotation JSON, or the generated language-prefixed directory ID. Verify that the selected language matches the prefix.
 
 ## Citation

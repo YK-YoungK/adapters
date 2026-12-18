@@ -5,16 +5,16 @@ cd "$(dirname "$0")"
 kit=$(pwd -P)
 adapter_dir=$(cd .. && pwd -P)
 harbor_dir="$kit/toolchain/harbor"
+# The recorded experiment used Harbor 0.28.0 and its schema v2 job config.
+harbor_commit=7092ff0baa2fc6a7f094b83306de7ab616d03f02
 venv="$kit/.venv"
 mode=${1:-setup}
 case "$mode" in setup|--check) ;; *) echo "Usage: bash setup.sh [--check]" >&2; exit 2 ;; esac
 [[ -f "$adapter_dir/src/screenspot_pro/adapter.py" ]] || {
-    echo "Extract the kit directly into src/screenspot-pro/.parity first." >&2; exit 1; }
+    echo "Run setup.sh in the adapter checkout at src/screenspot-pro/parity." >&2; exit 1; }
 for command in git uv docker; do
     command -v "$command" >/dev/null || { echo "Install $command and re-run setup." >&2; exit 1; }
 done
-[[ "$(git -C "$adapter_dir" branch --show-current)" = screenspot-pro-adapter ]] || {
-    echo "Run from the screenspot-pro-adapter checkout. Setup does not switch branches." >&2; exit 1; }
 docker info >/dev/null
 docker compose version >/dev/null
 export PYTHONDONTWRITEBYTECODE=1
@@ -24,22 +24,14 @@ export HF_HOME="$kit/toolchain/hf-cache" TORCH_HOME="$kit/toolchain/torch-cache"
 if [[ "$mode" == "--check" && ! -f runtime.json ]]; then
     echo "Initialize the private toolchain with bash setup.sh first." >&2; exit 1
 fi
+if [[ ! -f runtime.json ]] && ! git --git-dir="$harbor_dir/.git" rev-parse --verify HEAD >/dev/null 2>&1; then
+    git init -q "$harbor_dir"
+    git -C "$harbor_dir" fetch --depth=1 --no-tags https://github.com/harbor-framework/harbor.git "$harbor_commit"
+    git -C "$harbor_dir" checkout -q --detach "$harbor_commit"
+fi
+[[ "$(git -C "$harbor_dir" rev-parse HEAD)" == "$harbor_commit" ]] || {
+    echo "Expected Harbor $harbor_commit. Use a fresh checkout to preserve the existing run." >&2; exit 1; }
 if [[ ! -f runtime.json ]]; then
-    mkdir -p toolchain
-    [[ -f .gitignore ]] || echo '*' > .gitignore
-    if [[ -s toolchain/harbor-commit.txt ]]; then
-        [[ "$(git -C "$harbor_dir" rev-parse HEAD)" = "$(cat toolchain/harbor-commit.txt)" ]] || {
-            echo "Private Harbor checkout differs from its recorded commit." >&2; exit 1; }
-    else
-        if [[ ! -d "$harbor_dir/.git" ]]; then
-            git clone --depth 1 --single-branch --branch main https://github.com/harbor-framework/harbor.git "$harbor_dir"
-        else
-            git -C "$harbor_dir" pull --ff-only origin main
-        fi
-        git -C "$harbor_dir" rev-parse HEAD > toolchain/harbor-commit.txt
-    fi
-    git ls-remote https://github.com/harbor-framework/adapters.git refs/heads/main > toolchain/guide-ref.txt
-    test -s toolchain/guide-ref.txt
     # Recent cryptography releases must be built from source on Intel macOS.
     # Respect existing OpenSSL settings, or use an installed Homebrew prefix.
     if [[ "$(uname -s)/$(uname -m)" == Darwin/x86_64 && -z "${OPENSSL_DIR:-}" ]] && command -v brew >/dev/null; then
@@ -130,15 +122,24 @@ if "separate" not in (template / "task.toml").read_text():
 from screenspot_pro.adapter import DATASET_REVISION, UPSTREAM_REVISION
 if (DATASET_SHA, UPSTREAM_SHA) != (DATASET_REVISION, UPSTREAM_REVISION):
     raise SystemExit("The adapter source and dataset pins differ from the parity kit.")
+# An exported reproduction directory can be outside Git or inside a dataset clone.
+guide = ADAPTER.parent.parent / "docs/adapters.mdx"
+checkout = guide.is_file() and subprocess.run(
+    ["git", "-C", str(ADAPTER), "rev-parse", "--verify", "HEAD"],
+    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+).returncode == 0
 record = {
     "harbor_sha": output("git", "-C", str(harbor), "rev-parse", "HEAD"),
     "harbor_version": version("harbor"), "harbor_lock_sha256": sha(harbor / "uv.lock"),
     "harbor_cli": output(str(Path(sys.executable).parent / "harbor"), "--version"),
-    "adapter_sha": output("git", "-C", str(ADAPTER), "rev-parse", "HEAD"),
+    "adapter_sha": output("git", "-C", str(ADAPTER), "rev-parse", "HEAD") if checkout else None,
+    "adapter_source_sha256": {str(p.relative_to(ADAPTER)): sha(p)
+                              for p in sorted((ADAPTER / "src/screenspot_pro").rglob("*"))
+                              if p.is_file() and "__pycache__" not in p.parts},
     "adapter_lock_sha256": sha(ADAPTER / "uv.lock"),
     "adapter_worktree_diff_sha256": hashlib.sha256(subprocess.check_output(
-            ["git", "-C", str(ADAPTER), "diff", "--no-ext-diff", "HEAD", "--", "."])).hexdigest(),
-    "guide_sha": Path("toolchain/guide-ref.txt").read_text().split()[0],
+            ["git", "-C", str(ADAPTER), "diff", "--no-ext-diff", "HEAD", "--", "."])).hexdigest() if checkout else None,
+    "guide_sha": output("git", "-C", str(ADAPTER), "log", "-1", "--format=%H", "--", "../../docs/adapters.mdx") if checkout else None,
     "upstream_sha": UPSTREAM_SHA, "upstream_files_sha256": SOURCE_HASHES,
     "dataset_sha": DATASET_SHA,
     "python": platform.python_version(), "uv": output("uv", "--version"),

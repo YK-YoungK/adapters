@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parent
 PIN = ROOT / "protocol.json"
 DEFAULT_URL = "https://app.ppapi.ai/v1"
-TEAM_ROUTE = "deepseek-flash-v4.1"
+TEAM_ROUTE = "deepseek-v4.1-flash"
 AGENT = "screenspot-gpt4x@1.0.0"
 TIMEOUT = 240
 SOURCE_FILES = ["client.py", "prepare.py", "original.py", "harbor_side.py", "paths.py"]
@@ -88,6 +88,11 @@ def gateway_error(error):
                         f"{message[:1200]} (request ID: {request_id or 'unavailable'})")
 
 
+def normalize_coordinates(text):
+    """Allow ASCII spaces after commas only in the text passed to the extractors."""
+    return re.sub(r", +", ",", text)
+
+
 @lru_cache(maxsize=1)
 def load_wrapper():
     from paths import upstream
@@ -95,6 +100,11 @@ def load_wrapper():
     spec = importlib.util.spec_from_file_location("screenspot_pinned_gpt4x", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    # Keep the prompt, raw_response and upstream point/box precedence unchanged.
+    extract_box = module.extract_first_bounding_box
+    extract_point = module.extract_first_point
+    module.extract_first_bounding_box = lambda text: extract_box(normalize_coordinates(text))
+    module.extract_first_point = lambda text: extract_point(normalize_coordinates(text))
     return module
 
 
@@ -102,8 +112,15 @@ def sources():
     return {name: sha((ROOT / name).read_bytes()) for name in SOURCE_FILES}
 
 
+def dated(snapshot):
+    # Gateways use both compact YYMMDD (e.g. 261017) and YYYY-MM-DD revisions.
+    return bool(re.search(r"(?<!\d)(?:\d{6}|20\d{2}[-_]?\d{2}[-_]?\d{2})(?!\d)", snapshot))
+
+
 def check_lock():
     cfg = json.loads(PIN.read_bytes())
+    if not dated(cfg["snapshot"]):
+        raise ValueError("protocol.json must specify the dated response.model for this route.")
     if (cfg["kit_source_sha256"] != sources()
             or cfg["manifest_sha256"] != sha((ROOT / "manifest.json").read_bytes())
             or cfg["runtime"] != json.loads((ROOT / "runtime.json").read_bytes())):
@@ -121,17 +138,12 @@ def lock():
     else:
         model = os.getenv("PARITY_MODEL", "").strip()
         if not model:
-            model = input(f"Exact 2077 route [team spelling: {TEAM_ROUTE}]: ").strip() or TEAM_ROUTE
+            model = input(f"Exact gateway route [{TEAM_ROUTE}]: ").strip() or TEAM_ROUTE
         snapshot = os.getenv("PARITY_SNAPSHOT", "").strip()
         if not snapshot:
-            if re.search(r"(?:20\d{2}[-_]\d{2}[-_]\d{2}|(?<!\d)\d{4}[-_]\d{2}$|[-_](?:0[1-9]|1[0-2])[0-3]\d$)", model):
-                snapshot = model
-            else:
-                snapshot = input("Team-confirmed fixed backing revision for this route: ").strip()
-        if not snapshot:
-            raise ValueError("Use a fixed backing revision. An alias alone does not establish a dated snapshot.")
-        # if model in {"deepseek-flash-v4.1", "deepseek-v4.1-flash", "deepseek-flash"} and snapshot == model:
-        #     raise ValueError("Both entries are the same floating alias. Ask 2077 for its fixed backing revision.")
+            snapshot = model if dated(model) else input("Confirmed dated response.model for this route: ").strip()
+        if not dated(snapshot):
+            raise ValueError("Set PARITY_SNAPSHOT to the dated response.model. A floating alias is insufficient.")
         cfg = {"agent": AGENT, "model": model, "snapshot": snapshot, "base_url": endpoint(),
                "parameters": {"temperature": 0.0, "max_tokens": 2048}, "turns": 1, "tools": [],
                "image": "upstream original dimensions, PIL RGB, PNG, inline base64; no explicit detail setting",
@@ -144,7 +156,7 @@ def lock():
 
 
 def ground(instruction, image, trace):
-    """Run upstream's unmodified prompt builder and parser. Save this side's own raw reply."""
+    """Run the upstream prompt builder and save this side's own raw reply."""
     cfg = check_lock()
     return _ground(instruction, image, trace, cfg, sha(PIN.read_bytes()), ROOT / "returned-model.json")
 
@@ -187,6 +199,8 @@ def _ground(instruction, image, trace, cfg, protocol_hash, returned_file):
                 frozen(trace, {**expected, "response": raw})
             if not raw.get("model"):
                 raise ValueError(f"Gateway omitted response.model; see {trace}")
+            if "snapshot" in cfg and raw["model"] != cfg["snapshot"]:
+                raise ValueError(f"Gateway returned {raw['model']}, expected {cfg['snapshot']}. See {trace}")
             frozen(returned_file, {"model": raw["model"]})
             choice, = raw["choices"]
             text = choice["message"].get("content")

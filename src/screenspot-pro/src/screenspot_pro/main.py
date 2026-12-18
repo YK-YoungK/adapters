@@ -12,6 +12,8 @@ def main() -> None:
     parser.add_argument("--limit", type=int, help="Generate first N tasks in sorted upstream ID order")
     parser.add_argument("--overwrite", action="store_true", help="Replace selected existing tasks")
     parser.add_argument("--task-ids", nargs="+", help="Upstream IDs or generated directory names")
+    parser.add_argument("--split", choices=("full", "parity"), default="full",
+                        help="All tasks or the 50 English tasks in the frozen parity manifest")
     parser.add_argument("--language", choices=("en", "cn"), default="en")
     parser.add_argument("--dataset-dir", type=Path, help="Offline dataset root with annotations/ and images/")
     parser.add_argument("--cache-dir", type=Path, help="Hugging Face cache directory")

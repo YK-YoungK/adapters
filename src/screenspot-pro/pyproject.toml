@@ -16,3 +16,6 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/screenspot_pro"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"parity/manifest.json" = "screenspot_pro/manifest.json"

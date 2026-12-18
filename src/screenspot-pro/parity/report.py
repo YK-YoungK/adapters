@@ -1,5 +1,6 @@
 """Check ScreenSpot-Pro parity evidence and prepare local submission drafts."""
 import argparse
+from collections import Counter
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -13,7 +14,9 @@ import tempfile
 
 STAGES = {"smoke8": 8, "full": 50}
 SIDES = ("original", "harbor")
+NATIVE_RESULTS = {"original": "official.json", "harbor": "job/result.json"}
 ADAPTER_PR = "https://github.com/harbor-framework/adapters/pull/94"
+DATASET_PR = "https://github.com/harbor-framework/harbor-datasets/pull/377"
 UPSTREAM = "https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding"
 ROOT = Path(__file__).resolve().parent
 REPORT = ROOT / "report"
@@ -50,13 +53,16 @@ def dataset(stage):
     return selected
 
 
-def trial_results(job, *, raw_output=None, oracle=False):
+def trial_results(job, *, raw_output=None, oracle=False, audit_counts=None):
     summary = read(job / "result.json")
     check(summary.get("finished_at") and not summary.get("exception_info"), f"Incomplete job: {job}")
     results = {}
+    counts = Counter()
     for path in job.glob("*/result.json"):
         trial = read(path)
-        check(trial.get("finished_at") and not trial.get("exception_info"), f"Failed trial: {path}")
+        check(trial.get("finished_at") and not trial.get("exception_info") and trial.get("reward_valid"),
+              f"Failed or unscored trial: {path}")
+        check(trial.get("verifier_environment_mode") == "separate", f"Expected a separate verifier: {path}")
         task_path = trial.get("config", {}).get("task", {}).get("path")
         slug = Path(task_path).name if task_path else trial["task_name"].split("/")[-1]
         check(slug not in results, f"Duplicate trial for {slug} in {job}")
@@ -73,16 +79,30 @@ def trial_results(job, *, raw_output=None, oracle=False):
               not detail.get("error") and detail["correctness"] in {"correct", "wrong", "wrong_format"}
               and value == (detail["correctness"] == "correct"), f"Inconsistent verifier evidence: {path}")
         results[slug] = value
+        counts[detail["correctness"]] += 1
+    if audit_counts is not None:
+        check(counts == Counter(audit_counts), f"Harbor classification counts disagree with audit in {job}")
     return results
 
 
-def compare_pair(stage, run, protocol_hash):
+def check_job_totals(job, scores):
+    """Check Harbor's native job summary against the validated trial rewards."""
+    summary = read(job / "result.json")
+    stats = summary["stats"]
+    evaluation, = stats["evals"].values()
+    check(summary["n_total_trials"] == stats["n_completed_trials"] == evaluation["n_trials"] == len(scores)
+          and stats["n_errored_trials"] == evaluation["n_errors"] == 0
+          and math.isclose(evaluation["metrics"][0]["mean"], mean(scores.values()), abs_tol=1e-12),
+          f"Harbor job totals differ from trial rewards in {job}")
+
+
+def compare_pair(stage, run, protocol_hash, *, base=None, snapshot=None):
     records = dataset(stage)
-    base = ROOT / "runs" / stage
     requests = {}
     models, dates, sides = set(), [], {}
     for side in SIDES:
-        folder = base / f"{side}-{run}"
+        parent = ROOT / "runs" / stage if base is None else base / f"{side}_parity"
+        folder = parent / f"{side}-{run}"
         scores = read(folder / "scores.json")
         check(scores.keys() == records.keys() and all(type(x) in (int, float) and x in (0, 1) for x in scores.values()),
               f"Expected a complete binary score mapping in {folder}")
@@ -110,6 +130,8 @@ def compare_pair(stage, run, protocol_hash):
             response = trace["response"]
             model = response["model"]
             check(isinstance(model, str) and model.strip(), f"Missing returned model: {folder}/{slug}")
+            if snapshot is not None:
+                check(model == snapshot, f"Response model differs from locked snapshot: {folder}/{slug}")
             models.add(model)
             choice, = response["choices"]
             raw = choice["message"]["content"]
@@ -125,8 +147,9 @@ def compare_pair(stage, run, protocol_hash):
             audit = read(folder / "audit.json")
             check(audit["status"] == "passed" and not audit["oracle"] and
                   audit["audited_trials"] == len(scores) and audit["stage"] == stage and audit["repeat"] == run and
-                  trial_results(folder / "job", raw_output=outputs) == scores,
+                  trial_results(folder / "job", raw_output=outputs, audit_counts=audit["counts"]) == scores,
                   f"Harbor audit or verifier records disagree in {folder}")
+            check_job_totals(folder / "job", scores)
         wrong_format = (sum(r["correctness"] == "wrong_format" for r in native.values()) if side == "original"
                         else audit["counts"].get("wrong_format", 0))
         sides[side] = {"trial": run, "action_acc": mean(scores.values()), "wrong_format": wrong_format, "scores": scores}
@@ -135,8 +158,12 @@ def compare_pair(stage, run, protocol_hash):
 
 
 def locked_config():
+    from client import dated
+
     f = ROOT / "protocol.json"
     cfg = read(f)
+    check(dated(cfg["snapshot"]) and cfg["snapshot"] == read(ROOT / "returned-model.json")["model"],
+          "Returned model must match the dated snapshot in protocol.json")
     check(cfg["manifest_sha256"] == hashlib.sha256((ROOT / "manifest.json").read_bytes()).hexdigest(),
           "Manifest changed after the protocol was frozen")
     return cfg, hashlib.sha256(f.read_bytes()).hexdigest()
@@ -159,30 +186,42 @@ def summarize(pairs):
     return metric, comparison
 
 
+def collect_native_results(output, *, archive=None):
+    """Copy the six measured reports verbatim after compare_pair validates them."""
+    for side, relative in NATIVE_RESULTS.items():
+        parent = ROOT / "runs/full" if archive is None else archive / f"{side}_parity"
+        for n in (1, 2, 3):
+            copy(parent / f"{side}-{n}" / relative,
+                 output / "results_collection" / f"result_{side}_run{n}.json")
+
+
 def finish():
     protocol, h = locked_config()
     pairs, dates = [], []
-    _, controls, returned, _ = compare_pair("smoke8", 1, h)
-    check(read(ROOT / "returned-model.json")["model"] == returned, "Response model differs from locked gateway identity")
+    _, controls, returned, _ = compare_pair("smoke8", 1, h, snapshot=protocol["snapshot"])
     for n in (1, 2, 3):
-        pair, hashes, model, timestamps = compare_pair("full", n, h)
-        check(model == returned, "Provider returned a different model across runs")
+        pair, hashes, _, timestamps = compare_pair("full", n, h, snapshot=returned)
         for slug, digest in hashes.items():
             check(controls.setdefault(slug, digest) == digest, f"Request differs across runs for {slug}")
         pairs.append(pair)
         dates.extend(timestamps)
     metric, comparison = summarize(pairs)
     manifest = read(ROOT / "manifest.json")
-    model = protocol["model"]
+    model = returned
     agent = protocol["agent"]
-    mapped = protocol.get("snapshot") or "pending confirmed snapshot"
-    notes = (f"English, positive targets, instruction style. Fixed 50-task sample (seed {manifest['seed']}); "
-             f"one call per screenshot. Both sides used {agent}, {model}, snapshot {mapped}; the gateway returned {returned}. "
+    runtime = protocol["runtime"]
+    formats = {s: sum(p[s]["wrong_format"] for p in pairs) for s in SIDES}
+    notes = (f"English, positive targets, instruction style. Sample of 50 tasks (sampling seed {manifest['seed']}). "
+             f"Both sides used {agent}, one call per screenshot via {protocol['model']}, returning {returned}. "
+             f"Harbor {runtime['harbor_version']} at {runtime['harbor_sha']}. "
+             "Both parsers permit ASCII spaces after commas. "
+             f"Original had {formats['original']}/150 wrong_format replies and Harbor had {formats['harbor']}/150. "
              "Actual request, screenshot and instruction digests match across sides and repeats. "
              "Eight-task paired check, then three paired runs. Accuracy and SEM use fractions. "
              "The protocol file records the installation, runtime, endpoint, prompt, image and generation settings.")
     links = {k: os.environ.get(env, "").strip() for k, env in (
         ("original_parity_repo", "PARITY_ORIGINAL_FORK"), ("dataset_pr", "PARITY_DATASET_PR"), ("parity_pr", "PARITY_HF_PR"))}
+    links["dataset_pr"] = links["dataset_pr"] or DATASET_PR
     if dates:
         last_date = max(dates)
     else:
@@ -196,10 +235,11 @@ def finish():
              "parity_pr": [links["parity_pr"]] if links["parity_pr"] else [], "metrics": [metric]}
     write(REPORT / "parity_experiment.json", [entry])
     write(REPORT / "comparison.json", comparison)
+    collect_native_results(REPORT)
     for n, pair in enumerate(pairs, 1):
         for s in SIDES:
-            write(REPORT / "results_collection" / f"result_{s}_trial{n}.json", {"side": s, "agent": agent, "model": model, **pair[s]})
-    table = ["## Comparison with Original Benchmark (Parity)", "", notes, "",
+            write(REPORT / "score_summaries" / f"result_{s}_trial{n}.json", {"side": s, "agent": agent, "model": model, **pair[s]})
+    table = ["# ScreenSpot-Pro English parity results", "", notes, "",
              "| Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |",
              "|---|---|---|---:|---|---:|---:|",
              f"| {agent} | {model} | action_acc | 3 | 50/1,581 (3.16%) | {metric['original']} | {metric['harbor']} |", "",
@@ -208,7 +248,29 @@ def finish():
              ("The ranges overlap." if comparison["overlap"] else "The ranges do not overlap. Investigate the per-task discrepancies before claiming parity."),
              "", f"[Upstream benchmark]({UPSTREAM}) · [Adapter PR]({ADAPTER_PR})", ""]
     table.extend(f"- [{name}]({url})" if url else f"- {name} — pending" for name, url in links.items())
-    table += ["", "Reproduce in the parity work directory after configuring the pinned toolchain and gateway.", "",
+    table += ["", "## Reading the evidence", "",
+              "The measured runs are in `original_parity/full/original-N/` and `harbor_parity/full/harbor-N/`. "
+              "Each `smoke8/` directory holds the preliminary eight-task check, excluded from the table.", "",
+              "- `results_collection/result_original_runN.json` is a byte-for-byte copy of the original evaluator's "
+              "`official.json`. Its `details` array records replies and grades by upstream ID. "
+              "`metrics.overall.action_acc` gives the run accuracy.",
+              "- `results_collection/result_harbor_runN.json` copies Harbor's `job/result.json`. "
+              "See `stats.evals` for the job mean and error counts.",
+              "- `score_summaries/` contains derived per-task scores. `comparison.json` compares success rates "
+              "and `parity_experiment.json` records the run accuracies.",
+              "- Use `manifest.json` to map a task ID to an upstream ID. Each run's `traces/<task_id>.json` "
+              "records a single request with image hashes and the reply in `response.choices[0].message.content`. "
+              "In Harbor, compare the exact text in `job/<trial>/artifacts/workspace/prediction.txt` with "
+              "`job/<trial>/verifier/result.json`. The verifier distinguishes hits, misses and malformed replies.",
+              "- Consult `response.usage` in each trace for provider token counts when present. Missing or null "
+              "job cost fields mean that billing information is unavailable. Count each request only once.", "",
+              "## Running the experiment", "",
+              "In a scratch copy, enter `reproduction/parity/`. Follow its README to run `bash setup.sh`, "
+              "activate the environment, run `python prepare.py` and lock the gateway with `python client.py lock`. "
+              "For one independent 50-task Harbor run, use the supplied config with the same request route.", "",
+              "```bash", 'PYTHONPATH="$PWD" harbor run -c ../../config.yaml --yes', "```", "",
+              "For the complete paired experiment, use the following sequence in a fresh prepared checkout. "
+              "Both options make new model calls.", "",
               "```bash", "bash pair.sh smoke8 1", "bash pair.sh full 1", "bash pair.sh full 2", "bash pair.sh full 3",
               "python report.py finish", "```", ""]
     (REPORT / "README.md").write_text("\n".join(table), encoding="utf-8")
@@ -217,36 +279,70 @@ def finish():
     return 0 if comparison["overlap"] else 1
 
 
+def check_full_oracle(job):
+    from screenspot_pro.adapter import ScreenSpotProAdapter
+
+    # prepare.py verifies all annotation files at the pinned dataset revision.
+    adapter = ScreenSpotProAdapter(ROOT / "tasks/full", dataset_dir=ROOT / "data")
+    expected = {row["task_id"]: 1 for row in adapter.load_samples()}
+    check(len(expected) == 1581 and trial_results(job, oracle=True) == expected,
+          "Full oracle must pass exactly the 1,581 English tasks from the pinned annotations")
+
+
+def stage_config(path, model):
+    import yaml
+
+    template = ROOT / "config.yaml"
+    job = yaml.safe_load(template.read_bytes())
+    agent, = job["agents"]
+    if agent["model_name"] == model:
+        copy(template, path)
+    else:
+        agent["model_name"] = model
+        path.write_text(yaml.safe_dump(job, sort_keys=False), encoding="utf-8")
+
+
+def stage_reproduction(destination):
+    """Keep the package layout required by setup.sh, prepare.py and the Harbor agent."""
+    for name in ("README.md", ".python-version", "pyproject.toml", "uv.lock", "src/screenspot_pro"):
+        copy(ROOT.parent / name, destination / name)
+    for name in ("client.py", "harbor_side.py", "original.py", "paths.py", "prepare.py", "report.py",
+                 "rescore.py", "setup.sh", "pair.sh", "key.zsh", "manifest.json", "config.yaml", "README.md"):
+        copy(ROOT / name, destination / "parity" / name)
+
+
 def stage_evidence(destination, full_oracle):
     check(not destination.exists(), f"Choose a fresh --output directory. Already exists: {destination}")
     if full_oracle:
-        results = trial_results(full_oracle, oracle=True)
-        check(len(results) == 1581 and all(s.startswith("en-") and v == 1 for s, v in results.items()),
-              "Full oracle must have 1,581 distinct English records with perfect verified rewards")
+        check_full_oracle(full_oracle)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         source = Path(tmp) / "evidence"
         dest = source / "adapters/screenspot-pro"
         dest.mkdir(parents=True)
-        for f in ["README.md", "parity_experiment.json", "comparison.json", "results_collection"]:
+        for f in ["README.md", "parity_experiment.json", "comparison.json", "score_summaries"]:
             copy(REPORT / f, dest / f)
-        for f in ["manifest.json", "protocol.json", "returned-model.json"]:
+        for f in ["manifest.json", "protocol.json", "returned-model.json", "runtime.json"]:
             copy(ROOT / f, dest / f)
         protocol = read(ROOT / "protocol.json")
-        write(dest / "config.yaml", protocol)  # JSON is valid YAML 1.2
+        stage_config(dest / "config.yaml", protocol["model"])
         copy(ROOT / "subsets", dest / "subsets")
+        stage_reproduction(dest / "reproduction")
         for name, expected in protocol["kit_source_sha256"].items():
-            source_file = ROOT / name
-            check(source_file.parent == ROOT and hashlib.sha256(source_file.read_bytes()).hexdigest() == expected,
+            source_file = dest / "reproduction/parity" / name
+            check(source_file.parent == dest / "reproduction/parity"
+                  and hashlib.sha256(source_file.read_bytes()).hexdigest() == expected,
                   f"Experiment source changed before staging: {name}")
-            copy(source_file, dest / "reproduction" / name)
-        for name in ("setup.sh", "pair.sh", "report.py", "key.zsh", "README.md"):
-            if name not in protocol["kit_source_sha256"]:
-                copy(ROOT / name, dest / "reproduction" / name)
         for phase, runs in [("smoke8", [1]), ("full", [1, 2, 3])]:
             for n in runs:
                 for s in SIDES:
                     copy(ROOT / "runs" / phase / f"{s}-{n}", dest / f"{s}_parity" / phase / f"{s}-{n}")
+                    if phase == "full":
+                        filename = f"result_{s}_run{n}.json"
+                        native = dest / f"{s}_parity" / phase / f"{s}-{n}" / NATIVE_RESULTS[s]
+                        check(native.read_bytes() == (REPORT / "results_collection" / filename).read_bytes(),
+                              f"Native result changed after report validation: {native}")
+                        copy(native, dest / "results_collection" / filename)
         oracle = dest / "oracle"
         oracle.mkdir()
         for phase in STAGES:
@@ -270,7 +366,8 @@ def stage_evidence(destination, full_oracle):
 def copy(src, dst):
     dst.parent.mkdir(parents=True, exist_ok=True)
     if src.is_dir():
-        shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".lock"))
+        shutil.copytree(src, dst, ignore=shutil.ignore_patterns(
+            "__pycache__", "*.pyc", ".venv", ".DS_Store", "*.lock", ".cache", ".env", ".env.*", ".git"))
     else:
         shutil.copy2(src, dst)
 
@@ -287,7 +384,8 @@ def main():
     stage.add_argument("--full-oracle-job", type=Path, help="Completed 1,581-task English Harbor oracle job directory")
     args = parser.parse_args()
     if args.command == "check":
-        p, _, model, _ = compare_pair(args.stage, args.run, locked_config()[1])
+        protocol, digest = locked_config()
+        p, _, model, _ = compare_pair(args.stage, args.run, digest, snapshot=protocol["snapshot"])
         for s in SIDES:
             v = p[s]
             print(f"{s}  {sum(v['scores'].values())}/{len(v['scores'])} = {v['action_acc']:.6f}; "

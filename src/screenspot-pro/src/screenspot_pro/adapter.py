@@ -7,6 +7,7 @@ import math
 import re
 import shutil
 import tempfile
+from decimal import Decimal
 from pathlib import Path, PurePosixPath
 from string import Template
 
@@ -17,6 +18,14 @@ DATASET_REPO = "likaixin/ScreenSpot-Pro"
 DATASET_REVISION = "210e78d3844251110bff86c95835ebd37a6930fa"
 UPSTREAM_REVISION = "dbe00114bc53a32c61c1a267786da85967710da8"
 TEMPLATE_DIR = Path(__file__).parent / "task-template"
+
+
+def parity_ids() -> set[str]:
+    # Hatch includes the kit's manifest next to this module in installed wheels.
+    manifest = Path(__file__).with_name("manifest.json")
+    if not manifest.is_file():
+        manifest = Path(__file__).resolve().parents[2] / "parity/manifest.json"
+    return set(json.loads(manifest.read_text(encoding="utf-8"))["stages"]["full"])
 
 
 def task_id_for(upstream_id: str, language: str) -> str:
@@ -59,9 +68,14 @@ class ScreenSpotProAdapter:
         cache_dir: Path | None = None,
         revision: str = DATASET_REVISION,
         language: str = "en",
+        split: str = "full",
     ):
         if language not in ("en", "cn"):
             raise ValueError("language must be en or cn")
+        if split not in ("full", "parity"):
+            raise ValueError("split must be full or parity")
+        if split == "parity" and language != "en":
+            raise ValueError("The parity split only contains English tasks")
         if limit is not None and limit < 1:
             raise ValueError("limit must be positive")
         self.output_dir = Path(output_dir).resolve()
@@ -72,6 +86,7 @@ class ScreenSpotProAdapter:
         self.cache_dir = cache_dir
         self.revision = revision
         self.language = language
+        self.split = split
         self.resolved_revision = "local-unverified" if dataset_dir else revision
 
     def load_samples(self) -> list[dict]:
@@ -103,6 +118,12 @@ class ScreenSpotProAdapter:
                 samples.append({**sample, "task_id": task_id, "annotation_file": source.name})
         if not samples:
             raise ValueError("Annotations contain no tasks")
+        if self.split == "parity":
+            selected = parity_ids()
+            samples = [s for s in samples if s["id"] in selected]
+            missing = selected - {s["id"] for s in samples}
+            if missing:
+                raise ValueError(f"Missing parity tasks: {', '.join(sorted(missing))}")
         samples.sort(key=lambda row: row["id"])
         if self.task_ids:
             requested = set(self.task_ids)
@@ -133,7 +154,10 @@ class ScreenSpotProAdapter:
             TEMPLATE_DIR, destination, dirs_exist_ok=True,
             ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
         )
-        shutil.copyfile(image, destination / "environment" / "screenshot.png")
+        # Packed tasks have identical mtimes. Unique paths prevent Docker from
+        # reusing equal-size files from a different task's build context.
+        task_id = sample["task_id"]
+        shutil.copyfile(image, destination / "environment" / f"screenshot-{task_id}.png")
         instruction = sample["instruction_cn" if self.language == "cn" else "instruction"]
         values = {
             "task_name": json.dumps(f"screenspot-pro/{sample['task_id']}")[1:-1],
@@ -143,20 +167,22 @@ class ScreenSpotProAdapter:
             "upstream_revision": json.dumps(UPSTREAM_REVISION)[1:-1],
             **{k: json.dumps(sample[k])[1:-1] for k in ("application", "platform", "ui_type", "group")},
         }
-        for name in ("task.toml", "instruction.md"):
+        for name in ("task.toml", "instruction.md", "environment/Dockerfile"):
             path = destination / name
             path.write_text(Template(path.read_text(encoding="utf-8")).substitute(
-                values, instruction=instruction,
+                values, instruction=instruction, task_id=task_id,
             ), encoding="utf-8")
-        # Ground truth is mounted by Harbor at verification time, never in the image.
-        (destination / "tests" / "expected.json").write_text(
+        # Only the separate verifier image receives the annotation.
+        (destination / "tests" / f"expected-{task_id}.json").write_text(
             json.dumps({k: sample[k] for k in ("id", "bbox", "img_size")}, indent=2) + "\n",
             encoding="utf-8",
         )
         width, height = sample["img_size"]
         x1, y1, x2, y2 = sample["bbox"]
         x, y = (x1 + x2) / 2 / width, (y1 + y2) / 2 / height
-        (destination / "solution" / "answer.txt").write_text(f"[[{x:.17f},{y:.17f}]]\n")
+        # Round-trip even a zero-width box's center without exponent notation.
+        answer = f"[[{Decimal(str(x)):f},{Decimal(str(y)):f}]]\n"
+        (destination / "solution" / "answer.txt").write_text(answer, encoding="utf-8")
         for relative in ("tests/test.sh", "solution/solve.sh"):
             (destination / relative).chmod(0o755)
 

@@ -1,0 +1,17 @@
+# Harbor 0.28.0. Run from the prepared parity directory after client.py lock.
+# model_name is the request route. The client verifies the dated response ID.
+schema_version: 2
+datasets:
+  - path: tasks/full
+agents:
+  - import_path: harbor_side:ScreenSpotAgent
+    model_name: deepseek-v4.1-flash
+    skip_model_parsing: true
+environment:
+  type: docker
+  delete: true
+n_samples: 1
+n_concurrent_trials: 1
+retry:
+  max_retries: 0
+jobs_dir: runs/standalone

@@ -2,37 +2,37 @@
   {
     "adapter_name": "screenspot-pro",
     "agent": "screenspot-gpt4x@1.0.0",
-    "model": "deepseek-v4.1-flash",
+    "model": "deepseek-v4-1-flash-261017",
     "date": "2026-12-10",
     "adapted_benchmark_size": 1581,
     "parity_benchmark_size": 50,
     "number_of_runs": 3,
-    "notes": "None",
-    "original_parity_repo": "https://github.com/YK-YoungK/adapters/tree/screenspot-pro-adapter",
+    "notes": "English sample (seed 42 for selection only). Harbor 0.28.0 at 7092ff0baa2fc6a7f094b83306de7ab616d03f02. All 300 calls via deepseek-v4.1-flash returned deepseek-v4-1-flash-261017. Original run date retained. Offline replay of YK-YoungK/screenspot-pro-parity-experiments@bc0de4731dae6eea7bfbcb6e208d2a044c0edfcb allows spaces after commas on both sides. Original wrong_format fell from 100 to 5 of 150, Harbor from 99 to 5 of 150. Low accuracy limits the comparison. See parity/rescore.py.",
+    "original_parity_repo": "https://github.com/YK-YoungK/adapters/tree/990b8c279c05dcb3fe8819d84dfb95a3feaf0136/src/screenspot-pro/parity",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/94"
     ],
     "dataset_pr": [
-      "https://huggingface.co/datasets/likaixin/ScreenSpot-Pro"
+      "https://github.com/harbor-framework/harbor-datasets/pull/377"
     ],
     "parity_pr": [
-      "https://huggingface.co/datasets/YK-YoungK/screenspot-pro-parity-experiments"
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/380"
     ],
     "metrics": [
       {
         "benchmark_name": "ScreenSpot-Pro (English)",
         "metric": "action_acc",
-        "original": "0.013333 ± 0.006667",
-        "harbor": "0.013333 ± 0.006667",
+        "original": "0.060000 ± 0.020000",
+        "harbor": "0.033333 ± 0.017638",
         "original_runs": [
-          0.02,
-          0,
+          0.08,
+          0.08,
           0.02
         ],
         "harbor_runs": [
-          0.02,
+          0.06,
           0,
-          0.02
+          0.04
         ]
       }
     ]

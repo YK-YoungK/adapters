@@ -30,20 +30,20 @@
       {
         "split": "en",
         "adapted_benchmark_size": 1581,
-        "parity_benchmark_size": 0,
-        "parity_sampling_rate": 0.0,
+        "parity_benchmark_size": 50,
+        "parity_sampling_rate": 0.031625553447185324,
         "registry_benchmark_size": 0,
         "added_agents": [
-          "None"
+          "screenspot-gpt4x@1.0.0"
         ],
         "parity_matching_agents": [
-          "None"
+          "screenspot-gpt4x@1.0.0+deepseek-v4-1-flash-261017"
         ],
         "parity_unmatching_agents": [
           "None"
         ],
-        "parity_costs": "$0",
-        "notes": "English configuration; en is default and cn is optional. No tasks excluded."
+        "parity_costs": null,
+        "notes": "All English tasks included. Rescored the archived 50-task sample with spaces allowed after commas. Run ranges overlap. Original inference cost unknown. Registry publication pending."
       },
       {
         "split": "cn",

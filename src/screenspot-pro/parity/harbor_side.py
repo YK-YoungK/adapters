@@ -21,10 +21,14 @@ def read(path):
 
 
 def english(instruction):
-    prefix, sep, value = instruction.partition("\nThe instruction is:\n")
+    prefix, sep, value = instruction.partition("The instruction is:\n")
     if not prefix or not sep or not value.endswith("\n"):
         raise ValueError("Unrecognized generated English task template.")
     return value[:-1]
+
+
+def identity(row):
+    return {key: row[key] for key in ("instruction_sha256", "image_sha256")}
 
 
 class ScreenSpotAgent(BaseAgent):
@@ -35,10 +39,16 @@ class ScreenSpotAgent(BaseAgent):
     def version(self):
         return "1.0.0"
 
-    def __init__(self, *args, trace_dir, identity_file, **kwargs):
+    def __init__(self, *args, trace_dir=None, identity_file=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.trace_dir = Path(trace_dir)
-        self.identities = read(Path(identity_file))
+        # Direct Harbor jobs use the shipped manifest and their own trial logs.
+        # The paired runner supplies a stage-specific index and resumable traces.
+        self.trace_dir = Path(trace_dir) if trace_dir is not None else self.logs_dir
+        if identity_file is None:
+            rows = read(ROOT / "manifest.json")["records"]
+            self.identities = {row["task_id"]: identity(row) for row in rows}
+        else:
+            self.identities = read(Path(identity_file))
 
     async def setup(self, environment):
         pass
@@ -79,15 +89,16 @@ def identities(stage, tasks):
         task = Task(tasks / slug)
         if (sha(english(task.instruction).encode()) != row["instruction_sha256"]
                 or task.config.verifier.environment_mode != "separate"
-                or read(tasks / slug / "tests/expected.json") != {k:row[k] for k in ("id","bbox","img_size")}):
+                or read(tasks / slug / "tests" / f"expected-{slug}.json") != {k:row[k] for k in ("id","bbox","img_size")}):
             raise ValueError(f"Generated task integrity check failed: {slug}")
-        result[slug] = {k:row[k] for k in ("instruction_sha256", "image_sha256")}
+        result[slug] = identity(row)
     return result
 
 
 def validate_trial(trial, ids, traces, oracle):
     entry = read(trial / "result.json")
-    if entry.get("exception_info") or not entry.get("finished_at") or entry.get("verifier_environment_mode") != "separate":
+    if (entry.get("exception_info") or not entry.get("finished_at") or not entry.get("reward_valid")
+            or entry.get("verifier_environment_mode") != "separate"):
         raise ValueError(f"Incomplete or failed trial: {trial}")
     slug = Path(entry["config"]["task"]["path"]).name
     expected = ids[slug]

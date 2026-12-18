@@ -1,0 +1,10 @@
+/data/
+/tasks/
+/subsets/
+/toolchain/
+/vision-probe/
+/runs/
+/report/
+/runtime.json
+/protocol.json
+/returned-model.json

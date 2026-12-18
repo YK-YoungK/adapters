@@ -180,11 +180,16 @@ python report.py stage --output report/evidence \
   --full-oracle-audit ../jobs/musique-dev-oracle-audit
 ```
 
-For a subset-only bundle, omit both oracle flags after completing the smoke
-oracle above. Staging checks the oracle, revalidates the paired runs and overlap,
-and requires a fresh output directory. The bundle in
-`report/evidence/adapters/musique/` includes both smoke stages and the full runs
-under each side, the shared protocol as `config.yaml`, and the full audit under
+For a subset-only bundle, omit the full oracle flags after completing the smoke
+oracle above. Staging requires a fresh output directory, rechecks the paired
+runs and overlap, and replays each copied oracle job against the generated
+tasks. If the summary or any of the six exports differs from the saved audit,
+staging stops. Use `--full-oracle-tasks PATH` if the dev tasks moved. To check
+an existing bundle, see `uv run --locked python report.py verify-oracle --help`.
+
+The bundle in `report/evidence/adapters/musique/` includes both smoke stages
+and the full runs for each side, the Harbor job in `config.yaml`, the shared
+protocol in `protocol.json`, and the full audit under
 `oracle/all-dev/audit/` when supplied. Review that directory before uploading.
 Keep virtual environments, caches and local work directories out of the upload.
 Staging does not publish files.

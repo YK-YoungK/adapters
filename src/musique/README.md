@@ -234,8 +234,8 @@ reads official JSONL directly and invokes the upstream evaluator. The Harbor
 agent reads generated instructions. Both use the same model client. See the
 [reproduction guide](./parity/README.md), [adapter PR](https://github.com/harbor-framework/adapters/pull/79),
 [dataset PR](https://github.com/harbor-framework/harbor-datasets/pull/376) and [saved runs on Hugging Face](https://huggingface.co/datasets/YK-YoungK/musique-parity-experiments/tree/552d4e136493e086e0f4257630c934ed1137955f/adapters/musique).
-The evidence is in the contributor fork pending a PR to
-[Harbor's parity dataset](https://huggingface.co/datasets/harborframework/parity-experiments).
+The shared parity repository reached its file limit during upload. The runs
+and [all-dev oracle re-audit](https://huggingface.co/datasets/YK-YoungK/musique-parity-experiments/blob/9f1270a6981fbadf124f72b14aa46890fb0c9ed8/adapters/musique/oracle/all-dev/audit/audit.json) are hosted in a separate public repository.
 
 We grouped the 2,417 Ans dev IDs by hop count and sorted each group by ascending
 SHA-256 of `musique-pr79-dev-v1`, a newline and the upstream ID. We interleaved
@@ -315,8 +315,13 @@ uv run python src/musique/task-template/tests/upstream/evaluate_v1.0.py \
   file the audit cannot replay the run and stops, even without `--require-perfect`.
   Any trial exception, including a timeout after a valid prediction was graded,
   also stops the audit. This prevents silently dropping records or incomplete pairs.
-  Corrupt gold data is an infrastructure error. Numeric support indices follow
-  upstream's integer conversion and set semantics.
+  Corrupt gold data is an infrastructure error.
+- **Support indices.** Both parity runners use the [same parser](./parity/client.py)
+  to enforce the task's requirement that every `predicted_support_idxs` entry be
+  an integer. Direct submissions to the verifier follow the [upstream metric](./src/musique/task-template/tests/upstream/metrics/support.py),
+  which converts each index with `int()` and compares sets. For gold indices
+  `[3, 17]`, the parser rejects `[3.5, 17.5]`, while the verifier scores it as
+  `[3, 17]` (support F1 of 1). The parser accepts `[]`, which scores 0 in this example.
 - The official archive SHA-256 is
   `98f839bf2fd5319f5c688aed77901a6d5c30b3b9f9f691ab9a8ecafb045ee0cd`.
   Ans dev SHA-256: `15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b`.

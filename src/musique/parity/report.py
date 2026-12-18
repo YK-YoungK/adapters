@@ -2,6 +2,7 @@
 
 import argparse
 from collections import defaultdict
+import filecmp
 import hashlib
 import json
 import math
@@ -31,6 +32,27 @@ def read_json(path):
 def write_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
+
+
+def write_harbor_config(source, output, model):
+    """Make the kit's first formal Harbor job portable without changing the saved input."""
+    import yaml
+
+    job = read_json(source)
+    agent, = job["agents"]
+    dataset, = job["datasets"]
+    metric, = job["metrics"]
+    if (job["schema_version"] != 2 or job["job_name"] != "harbor-1"
+            or agent["import_path"] != "harbor_agent:MuSiQueOneCall"
+            or agent["model_name"] != model or metric["type"] != "uv-script"):
+        raise ValueError(f"Expected the first formal MuSiQue Harbor job for {model} in {source}")
+    dataset["path"] = "tasks/full"
+    metric["kwargs"]["script_path"] = "../src/musique/trial_metrics.py"
+    job["jobs_dir"] = "replay/full"
+    agent["kwargs"]["trace_dir"] = "replay/full/harbor-1-traces"
+    output.write_text(
+        "# Run from src/musique/parity after setup, task preparation and client lock.\n"
+        + yaml.safe_dump(job, sort_keys=False), encoding="utf-8")
 
 
 def jsonl(path):
@@ -300,7 +322,7 @@ def copy_evidence(source, dest):
         shutil.copy2(source, dest)
 
 
-def verify_oracle(job_dir, audit_dir, count):
+def oracle_summary(job_dir, audit_dir, count):
     audit = read_json(audit_dir / "audit.json")
     job = read_json(job_dir / "result.json")
     scores = audit["official_metrics"]
@@ -312,9 +334,41 @@ def verify_oracle(job_dir, audit_dir, count):
             or not job["finished_at"] or audit["job_finished_at"] != job["finished_at"]
             or job.get("exception_info") or len(list(job_dir.glob("*/result.json"))) != count):
         raise ValueError(f"Expected a complete, audited {count}-task dev oracle in {job_dir}")
+    return audit
 
 
-def stage_evidence(output, full_job, full_audit):
+def verify_oracle(job_dir, audit_dir, count, tasks_dir=None):
+    """Replay the actual job and compare its exports without rewriting the saved audit."""
+    from musique.audit import audit_job
+
+    saved = oracle_summary(job_dir, audit_dir, count)
+    if tasks_dir is None:
+        tasks_dir = Path(saved["tasks_dir"])
+    if not tasks_dir.is_dir():
+        raise ValueError(f"Missing oracle tasks at {tasks_dir}. Supply the matching generated tasks.")
+    with tempfile.TemporaryDirectory() as tmp:
+        replay_dir = Path(tmp)
+        replay = audit_job(tasks_dir, job_dir, replay_dir, require_perfect=True)
+        # Absolute paths and the time of this replay can legitimately differ.
+        for field in ("status", "split", "require_perfect", "agents", "environments",
+                      "job_started_at", "job_finished_at", "expected_tasks", "audited_trials",
+                      "aggregate", "official_metrics"):
+            if saved[field] != replay[field]:
+                raise ValueError(f"Oracle replay differs from {audit_dir}/audit.json in {field}")
+        for variant in VARIANTS:
+            for suffix in ("gold.jsonl", "predictions.jsonl", "official_metrics.json"):
+                name = f"{variant}_{suffix}"
+                if not filecmp.cmp(audit_dir / name, replay_dir / name, shallow=False):
+                    raise ValueError(f"Oracle replay differs from saved export: {audit_dir / name}")
+
+
+def copy_oracle(job, audit, dest_job, dest_audit, count, tasks=None):
+    copy_evidence(job, dest_job)
+    copy_evidence(audit, dest_audit)
+    verify_oracle(dest_job, dest_audit, count, tasks)
+
+
+def stage_evidence(output, full_job, full_audit, full_tasks=None):
     # Build in a temporary sibling. A partial copy is never a finished bundle.
     if output.exists():
         raise ValueError(f"Staging destination already exists: {output}. Choose a fresh --output directory.")
@@ -326,11 +380,11 @@ def stage_evidence(output, full_job, full_audit):
     for stage, ids in STAGES.items():
         for audit in sorted((Path("runs") / stage).glob("oracle-*-audit")):
             job = audit.with_name(audit.name.removesuffix("-audit"))
-            verify_oracle(job, audit, 3 * ids)
+            oracle_summary(job, audit, 3 * ids)
             oracles.append((stage, job, audit))
     if full_job:
         full_job, full_audit = full_job.resolve(), full_audit.resolve()
-        verify_oracle(full_job, full_audit, 7251)
+        oracle_summary(full_job, full_audit, 7251)
     elif not oracles:
         raise ValueError("Missing oracle evidence. Run python harbor_run.py smoke9 1 --oracle "
                          "or supply --full-oracle-job and --full-oracle-audit.")
@@ -356,8 +410,8 @@ def stage_evidence(output, full_job, full_audit):
                 copy_evidence(source, dest / path)
         for f in ["manifest.json", "protocol.json", "returned-model.json"]:
             copy_evidence(Path(f), dest / f)
-        # JSON is a YAML 1.2 document and can be read directly by yaml.safe_load.
-        write_json(dest / "config.yaml", read_json(Path("protocol.json")))
+        write_harbor_config(Path("runs/full/harbor-1-config.json"), dest / "config.yaml",
+                            read_json(dest / "protocol.json")["client"]["model"])
         copy_evidence(Path("subsets"), dest / "subsets")
         for stage, trials in (("smoke9", [1]), ("smoke3", [1]), ("full", range(1, full_runs + 1))):
             runs = Path("runs") / stage
@@ -371,15 +425,27 @@ def stage_evidence(output, full_job, full_audit):
         oracle = dest / "oracle"
         oracle.mkdir()
         for stage, job, audit in oracles:
-            for item in (audit, job, job.with_name(job.name + "-config.json")):
-                copy_evidence(item, oracle / stage / item.name)
+            tasks = Path("tasks") / stage
+            config = job.with_name(job.name + "-config.json")
+            copy_evidence(config, oracle / stage / config.name)
+            copy_oracle(job, audit, oracle / stage / job.name, oracle / stage / audit.name,
+                        3 * STAGES[stage], tasks if tasks.is_dir() else None)
         if full_job:
-            copy_evidence(full_job, oracle / "all-dev/job")
-            copy_evidence(full_audit, oracle / "all-dev/audit")
+            copy_oracle(full_job, full_audit, oracle / "all-dev/job", oracle / "all-dev/audit",
+                        7251, full_tasks)
         status = ("Includes the audited all-dev oracle evidence for 7,251 records." if full_job else
                   "Includes audited subset oracle runs only. The all-dev job and audit are absent.")
         with (dest / "README.md").open("a", encoding="utf-8") as out:
             out.write("\n## Evidence\n\n" + status + "\n")
+            out.write("\n## Harbor job\n\n"
+                      "The portable `config.yaml` uses the first formal job with four local paths changed. "
+                      "The original job inputs are in `harbor_parity/full/`. "
+                      "Follow sections 1–3 of the adapter's `src/musique/parity/README.md` in a fresh checkout. "
+                      "Copy this bundle's `config.yaml` into `src/musique/parity/`. "
+                      "From that parity directory, with the environment active, use "
+                      "`PYTHONPATH=\"$PWD:$PWD/../src\" UV_NO_PROJECT=1 harbor run -c config.yaml` "
+                      "for one new 72-task Harbor run. This uses API credits. "
+                      "The client and runtime record is in `protocol.json`.\n")
         tree.rename(output)
     print(f"Local evidence copied to {output}/adapters/musique. {status}")
     return 0
@@ -398,13 +464,25 @@ def main():
                        help="Fresh destination root for adapters/musique (default report/evidence)")
     stage.add_argument("--full-oracle-job", type=Path)
     stage.add_argument("--full-oracle-audit", type=Path)
+    stage.add_argument("--full-oracle-tasks", type=Path, help="Override the task directory recorded by the audit")
+    verify = actions.add_parser("verify-oracle", help="Replay an existing oracle bundle without inference")
+    verify.add_argument("--job", type=Path, required=True)
+    verify.add_argument("--audit", type=Path, required=True)
+    verify.add_argument("--tasks", type=Path, help="Override the task directory recorded by the audit")
+    verify.add_argument("--count", type=int, choices=(3, 9, 72, 7251), default=7251)
     args = parser.parse_args()
+    if args.action == "verify-oracle":
+        verify_oracle(args.job, args.audit, args.count, args.tasks)
+        print(f"Verified {args.count} oracle trials and all six audit exports.")
+        return 0
     from prepare import upstream_root
     sys.path.insert(0, str(upstream_root()))
     if args.action == "stage":
         if bool(args.full_oracle_job) != bool(args.full_oracle_audit):
             parser.error("Supply both --full-oracle-job and --full-oracle-audit together")
-        return stage_evidence(args.output, args.full_oracle_job, args.full_oracle_audit)
+        if args.full_oracle_tasks and not args.full_oracle_job:
+            parser.error("--full-oracle-tasks requires a full oracle job and audit")
+        return stage_evidence(args.output, args.full_oracle_job, args.full_oracle_audit, args.full_oracle_tasks)
     if args.action == "check":
         pair, _ = load_pair(args.stage, args.number, get_reference(args.stage))
         print(f"Verified {3 * STAGES[args.stage]} records on each side. Official scores (0–1):")
